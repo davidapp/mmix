@@ -1,0 +1,13 @@
+build/
+build-*/
+out/
+*.obj
+*.o
+*.exe
+*.pdb
+*.mmo
+web/mmix_wasm.js
+web/mmix_wasm.wasm
+.DS_Store
+.vscode/
+.vs/

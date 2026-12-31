@@ -1,0 +1,3050 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'">
+<title>MMIX Studio · TAOCP MMIX 64-bit IDE &amp; Debugger</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg-0: #090d14;
+    --bg-1: #0e141f;
+    --bg-2: #151e2e;
+    --bg-3: #1d293e;
+    --border: #1e2b40;
+    --border-hi: #2d4060;
+    --text-0: #f1f5f9;
+    --text-1: #cbd5e1;
+    --text-2: #7688a3;
+    --accent: #38bdf8;
+    --accent-dim: rgba(56, 189, 248, 0.16);
+    --indigo: #818cf8;
+    --green: #34d399;
+    --amber: #fbbf24;
+    --red: #f87171;
+    --purple: #c084fc;
+    --scroll-thumb: rgba(148, 163, 184, 0.22);
+    --scroll-thumb-hover: rgba(148, 163, 184, 0.48);
+    --mono: "JetBrains Mono", "Cascadia Mono", "Consolas", "SF Mono", Menlo, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg-0); color: var(--text-0);
+    font-family: var(--sans); font-size: 12px;
+    user-select: none; -webkit-user-select: none;
+  }
+
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-button { display: none; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: 999px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-hover); }
+
+  /* Frameless resize handles */
+  .rz { position: fixed; z-index: 9999; }
+  .rz.l { left: 0; top: 10px; bottom: 10px; width: 5px; cursor: ew-resize; }
+  .rz.r { right: 0; top: 10px; bottom: 10px; width: 5px; cursor: ew-resize; }
+  .rz.t { left: 10px; right: 10px; top: 0; height: 5px; cursor: ns-resize; }
+  .rz.b { left: 10px; right: 10px; bottom: 0; height: 5px; cursor: ns-resize; }
+  .rz.tl { left: 0; top: 0; width: 10px; height: 10px; cursor: nwse-resize; }
+  .rz.tr { right: 0; top: 0; width: 10px; height: 10px; cursor: nesw-resize; }
+  .rz.bl { left: 0; bottom: 0; width: 10px; height: 10px; cursor: nesw-resize; }
+  .rz.br { right: 0; bottom: 0; width: 12px; height: 12px; cursor: nwse-resize; }
+
+  /* Independent Titlebar (Row 1, 32px) */
+  .titlebar {
+    height: 32px; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 6px 0 12px; background: #0a0f18;
+    border-bottom: 1px solid var(--border); gap: 10px;
+  }
+  .brand {
+    display: flex; align-items: center; gap: 8px; flex-shrink: 0; min-width: 0;
+  }
+  .brand-logo {
+    width: 19px; height: 19px; border-radius: 5px;
+    background: linear-gradient(135deg, #2563eb, #06b6d4);
+    color: #fff; font-family: var(--mono); font-weight: 800; font-size: 11px;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.3);
+  }
+  .brand-title { font-weight: 600; font-size: 12px; color: var(--text-0); white-space: nowrap; }
+  .title-sub {
+    font-size: 11px; color: var(--text-2); white-space: nowrap; overflow: hidden;
+    text-overflow: ellipsis; max-width: 420px; margin-left: 2px;
+  }
+  .titlebar-right {
+    display: flex; align-items: center; gap: 4px; flex-shrink: 0;
+  }
+
+  /* Independent Menubar (Row 2, 26px) */
+  .menubar {
+    height: 26px; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 8px; background: #0d1320;
+    border-bottom: 1px solid var(--border); gap: 2px; position: relative; z-index: 1200;
+  }
+  .menu-list { display: flex; align-items: center; gap: 2px; height: 100%; }
+  .menu-wrap { position: relative; height: 100%; display: flex; align-items: center; }
+  .menu-trigger {
+    height: 21px; padding: 0 9px; border: none; border-radius: 3px;
+    background: transparent; color: var(--text-1); font-size: 11.5px; cursor: pointer;
+    display: inline-flex; align-items: center; transition: background 0.1s, color 0.1s;
+  }
+  .menu-trigger:hover, .menu-wrap.open .menu-trigger {
+    background: var(--bg-3); color: var(--text-0);
+  }
+  .menu-drop {
+    display: none; position: absolute; left: 0; top: 25px; min-width: 228px;
+    background: #111927; border: 1px solid var(--border-hi); border-radius: 6px;
+    padding: 4px; box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65); z-index: 1300;
+  }
+  .menu-wrap.open .menu-drop { display: block; }
+  .menu-item {
+    width: 100%; height: 26px; padding: 0 8px; border: none; border-radius: 4px;
+    background: transparent; color: var(--text-1); font-size: 11.5px; cursor: pointer;
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    text-align: left; white-space: nowrap;
+  }
+  .menu-item:hover:not(:disabled) { background: rgba(56, 189, 248, 0.16); color: #fff; }
+  .menu-item:disabled { opacity: 0.38; cursor: default; }
+  .menu-item .mi-l { display: inline-flex; align-items: center; gap: 7px; }
+  .menu-item .mi-chk {
+    width: 12px; text-align: center; font-size: 11px; color: var(--accent); font-weight: 700;
+  }
+  .menu-item .mi-k {
+    font-family: var(--mono); font-size: 10px; color: var(--text-2);
+  }
+  .menu-sep { height: 1px; background: var(--border); margin: 4px 4px; }
+
+  /* Compact Icon+Tooltip Toolbar (Row 3, 34px) */
+  .toolbar {
+    height: 34px; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 10px; background: var(--bg-1);
+    border-bottom: 1px solid var(--border); gap: 8px; overflow-x: auto; overflow-y: hidden;
+  }
+  .toolbar-group {
+    display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; flex-shrink: 0;
+  }
+  .tb-btn {
+    width: 26px; height: 26px; padding: 0; border-radius: 5px;
+    border: 1px solid transparent; background: transparent;
+    color: var(--text-1); cursor: pointer; position: relative;
+    display: inline-flex; align-items: center; justify-content: center;
+    flex-shrink: 0; transition: background 0.12s, border-color 0.12s, color 0.12s;
+  }
+  .tb-btn svg { width: 15px; height: 15px; flex-shrink: 0; }
+  .tb-btn:hover { background: var(--bg-3); color: var(--text-0); border-color: var(--border-hi); }
+  .tb-btn:disabled { opacity: 0.35; cursor: default; pointer-events: none; }
+  .tb-btn.tb-asm { color: #cbd5e1; }
+  .tb-btn.tb-run { background: #0284c7; border-color: #0ea5e9; color: #fff; }
+  .tb-btn.tb-run:hover { background: #0369a1; border-color: #38bdf8; }
+  .tb-btn.tb-stop { background: #b91c1c; border-color: #ef4444; color: #fff; display: none; }
+  .tb-btn.tb-stop:hover { background: #991b1b; }
+  .tb-btn.tb-step { color: #7dd3fc; }
+  .tb-btn.tb-back { color: #d8b4fe; width: auto; padding: 0 6px; gap: 3px; }
+  .tb-btn.tb-back .undo-cnt {
+    font-family: var(--mono); font-size: 9.5px; padding: 0 4px; border-radius: 999px;
+    background: rgba(192,132,252,0.22); color: #e9d5ff; line-height: 14px;
+  }
+  .tb-btn.tb-danger { color: #fca5a5; display: none; }
+  .tb-btn.tb-danger:hover { background: rgba(220,38,38,0.22); color: #fff; border-color: #ef4444; }
+  .pane-toggles {
+    display: flex; align-items: center; gap: 3px; flex-shrink: 0;
+  }
+  .pane-toggle {
+    width: 26px; height: 26px; padding: 0; border-radius: 5px;
+    border: 1px solid transparent; background: transparent;
+    color: var(--text-2); cursor: pointer; position: relative;
+    display: inline-flex; align-items: center; justify-content: center;
+    transition: background 0.12s, border-color 0.12s, color 0.12s;
+  }
+  .pane-toggle svg { width: 15px; height: 15px; }
+  .pane-toggle:hover { background: var(--bg-3); color: var(--text-0); border-color: var(--border-hi); }
+  .pane-toggle.active {
+    background: var(--accent-dim); border-color: rgba(56,189,248,0.45); color: var(--accent);
+  }
+  .pane-toggle.active::after {
+    content: ""; position: absolute; left: 6px; right: 6px; bottom: 2px; height: 2px;
+    border-radius: 2px; background: var(--accent);
+  }
+  .state-pill {
+    font-family: var(--mono); font-size: 10px; font-weight: 700;
+    padding: 2px 7px; border-radius: 999px; letter-spacing: 0.4px;
+    text-transform: uppercase; border: 1px solid var(--border);
+    background: var(--bg-2); color: var(--text-1);
+  }
+  .state-pill.ready { color: var(--accent); border-color: rgba(56,189,248,0.4); background: rgba(56,189,248,0.1); }
+  .state-pill.running { color: var(--amber); border-color: rgba(251,191,36,0.45); background: rgba(251,191,36,0.12); }
+  .state-pill.paused { color: var(--indigo); border-color: rgba(129,140,248,0.45); background: rgba(129,140,248,0.12); }
+  .state-pill.breakpoint { color: var(--red); border-color: rgba(248,113,113,0.5); background: rgba(248,113,113,0.14); }
+  .state-pill.halted { color: var(--green); border-color: rgba(52,211,153,0.45); background: rgba(52,211,153,0.12); }
+  .state-pill.error { color: var(--red); border-color: rgba(248,113,113,0.6); background: rgba(248,113,113,0.18); }
+
+  .sep-v { width: 1px; height: 18px; background: var(--border); margin: 0 2px; flex-shrink: 0; }
+  select.ctrl-select {
+    height: 25px; background: var(--bg-2); color: var(--text-0);
+    border: 1px solid var(--border); border-radius: 4px;
+    padding: 0 8px; font-size: 11.5px; outline: none; cursor: pointer;
+    max-width: 240px;
+  }
+  select.ctrl-select:focus { border-color: var(--accent); }
+  .diff-pill {
+    display: none; align-items: center; height: 22px; padding: 0 7px;
+    border-radius: 999px; font-family: var(--mono); font-size: 10.5px; font-weight: 700;
+    letter-spacing: 0.2px; white-space: nowrap; flex-shrink: 0;
+    border: 1px solid var(--border); background: var(--bg-2); color: var(--text-1);
+  }
+  .diff-pill.show { display: inline-flex; }
+  .diff-pill.easy { background: rgba(52,211,153,0.14); border-color: rgba(52,211,153,0.45); color: #6ee7b7; }
+  .diff-pill.med  { background: rgba(56,189,248,0.14); border-color: rgba(56,189,248,0.45); color: #7dd3fc; }
+  .diff-pill.chal { background: rgba(251,191,36,0.14); border-color: rgba(251,191,36,0.45); color: #fde68a; }
+  .diff-pill.hard { background: rgba(248,113,113,0.16); border-color: rgba(248,113,113,0.5); color: #fca5a5; }
+  .diff-pill.proj { background: rgba(192,132,252,0.16); border-color: rgba(192,132,252,0.5); color: #e9d5ff; }
+  .btn {
+    height: 25px; padding: 0 8px; border-radius: 4px;
+    border: 1px solid var(--border); background: var(--bg-2);
+    color: var(--text-1); font-size: 11.5px; cursor: pointer;
+    display: inline-flex; align-items: center; gap: 4px;
+    white-space: nowrap; flex-shrink: 0; transition: background 0.12s, border-color 0.12s;
+  }
+  .btn svg { width: 13px; height: 13px; flex-shrink: 0; }
+  .btn:hover { background: var(--bg-3); color: var(--text-0); border-color: var(--border-hi); }
+  .btn:disabled { opacity: 0.4; cursor: default; pointer-events: none; }
+  .btn-asm { background: #1e293b; border-color: #334155; color: #e2e8f0; }
+  .btn-run { background: #0284c7; border-color: #0ea5e9; color: #fff; font-weight: 600; }
+  .btn-run:hover { background: #0369a1; }
+  .btn-stop { background: #b91c1c; border-color: #ef4444; color: #fff; font-weight: 600; display: none; }
+  .btn-stop:hover { background: #991b1b; }
+  .btn-step { border-color: rgba(56,189,248,0.35); color: #bae6fd; }
+  .btn-back { border-color: rgba(192,132,252,0.4); color: #e9d5ff; }
+  .btn-back .undo-cnt {
+    font-family: var(--mono); font-size: 9.5px; padding: 0 4px; border-radius: 999px;
+    background: rgba(192,132,252,0.2); color: #d8b4fe;
+  }
+  .btn-danger { border-color: rgba(248,113,113,0.4); color: #fca5a5; display: none; }
+  .btn-danger:hover { background: rgba(220,38,38,0.22); color: #fff; border-color: #ef4444; }
+  .btn-icon { padding: 0 6px; font-size: 11.5px; }
+
+  .win-btns { display: flex; align-items: center; margin-left: 4px; flex-shrink: 0; }
+  .win-btn {
+    width: 28px; height: 24px; border: none; background: transparent;
+    color: var(--text-2); font-size: 11px; cursor: pointer; border-radius: 3px;
+  }
+  .win-btn:hover { background: var(--bg-3); color: var(--text-0); }
+  .win-btn.close:hover { background: #dc2626; color: #fff; }
+
+  /* Telemetry bar */
+  .statbar {
+    height: 24px; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 12px; background: #0b1019; border-bottom: 1px solid var(--border);
+    font-family: var(--mono); font-size: 11px; color: var(--text-2);
+  }
+  .stat-group { display: flex; align-items: center; gap: 14px; }
+  .stat-kv b { color: var(--text-0); font-weight: 600; }
+  .stat-kv.pc b { color: var(--accent); }
+  .stat-kv.cost b { color: var(--green); }
+
+  /* Workbench (32px titlebar + 26px menubar + 34px toolbar + 24px statbar = 116px) */
+  .workbench {
+    display: flex; width: 100%; height: calc(100% - 116px); overflow: hidden;
+    position: relative;
+  }
+  .col-left {
+    width: 56%; min-width: 240px; height: 100%;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .col-right {
+    flex: 1; min-width: 260px; height: 100%;
+    display: flex; flex-direction: column; overflow: hidden;
+    background: var(--bg-1);
+  }
+  .v-splitter {
+    width: 4px; cursor: col-resize; background: var(--border);
+    flex-shrink: 0; transition: background 0.12s;
+  }
+  .v-splitter:hover, .v-splitter.dragging { background: var(--accent); }
+  .h-splitter {
+    height: 4px; cursor: row-resize; background: var(--border);
+    flex-shrink: 0; transition: background 0.12s;
+  }
+  .h-splitter:hover, .h-splitter.dragging { background: var(--accent); }
+
+  /* Pane headers & tabs */
+  .pane-head {
+    height: 30px; display: flex; align-items: center; justify-content: space-between;
+    padding: 0 8px 0 10px; background: var(--bg-1); border-bottom: 1px solid var(--border);
+    flex-shrink: 0; gap: 6px;
+  }
+  .pane-label {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 11.5px; font-weight: 600; color: var(--accent);
+    white-space: nowrap;
+  }
+  .pane-label .pl-meta {
+    font-family: var(--mono); font-size: 10px; font-weight: 500; color: var(--text-2);
+  }
+  .pane-close {
+    width: 20px; height: 20px; border: none; background: transparent;
+    color: var(--text-2); border-radius: 3px; cursor: pointer;
+    font-size: 11px; line-height: 1; display: inline-flex; align-items: center; justify-content: center;
+  }
+  .pane-close:hover { background: rgba(248,113,113,0.18); color: #fecaca; }
+  .tab-bar { display: flex; align-items: center; gap: 2px; height: 100%; }
+  .tab-btn {
+    height: 100%; padding: 0 10px; border: none; background: transparent;
+    color: var(--text-2); font-size: 11.5px; cursor: pointer;
+    border-bottom: 2px solid transparent; transition: color 0.12s;
+  }
+  .tab-btn:hover { color: var(--text-0); }
+  .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+
+  .mini-tools { display: flex; align-items: center; gap: 5px; }
+  .mini-btn {
+    height: 20px; padding: 0 7px; border-radius: 3px;
+    border: 1px solid var(--border); background: var(--bg-2);
+    color: var(--text-1); font-size: 10.5px; cursor: pointer;
+  }
+  .mini-btn:hover { background: var(--bg-3); color: var(--text-0); }
+  .mini-btn.active { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+
+  /* Editor + Disasm independent sub-panes */
+  .pane-code {
+    height: 67%; min-height: 140px; display: flex; flex-direction: row; overflow: hidden;
+  }
+  .sub-pane {
+    display: flex; flex-direction: column; overflow: hidden; min-width: 180px; height: 100%;
+    background: var(--bg-0);
+  }
+  .editor-wrap {
+    flex: 1; display: flex; position: relative; overflow: hidden; background: var(--bg-0);
+  }
+  .empty-wb {
+    display: none; flex: 1; align-items: center; justify-content: center;
+    background: var(--bg-0); padding: 24px;
+  }
+  .empty-wb.show { display: flex; }
+  .empty-card {
+    background: var(--bg-1); border: 1px solid var(--border-hi); border-radius: 10px;
+    padding: 20px 26px; text-align: center; box-shadow: 0 16px 40px rgba(0,0,0,0.45);
+  }
+  .empty-card h3 { font-size: 14px; font-weight: 600; margin-bottom: 8px; color: var(--text-0); }
+  .empty-card p { font-size: 11.5px; color: var(--text-2); margin-bottom: 14px; }
+  .empty-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .gutter {
+    width: 54px; flex-shrink: 0; background: #0c111b;
+    border-right: 1px solid var(--border); overflow: hidden;
+    font-family: var(--mono); font-size: 12.5px; line-height: 20px;
+    padding-top: 8px; padding-bottom: 40px; transition: width 0.12s;
+  }
+  .gutter.prof-on { width: 92px; }
+  .g-line {
+    height: 20px; padding: 0 6px 0 4px; display: flex; align-items: center;
+    justify-content: space-between; color: #52627a; cursor: pointer;
+    position: relative;
+  }
+  .g-prof {
+    font-size: 9.5px; color: #fdba74; background: rgba(251,146,60,0.16);
+    border-radius: 3px; padding: 0 3px; margin-right: 3px; line-height: 14px;
+    font-weight: 600;
+  }
+  .g-line:hover { background: rgba(56,189,248,0.08); color: var(--text-1); }
+  .g-line.pc { background: rgba(56,189,248,0.22); color: var(--accent); font-weight: 700; }
+  .g-line.err { background: rgba(248,113,113,0.2); color: var(--red); }
+  .g-mark { width: 14px; text-align: center; font-size: 11px; }
+  .g-bp { color: var(--red); }
+  .g-pc { color: var(--accent); }
+
+  .editor-surface {
+    flex: 1; position: relative; overflow: hidden;
+  }
+  .pc-backdrop {
+    position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: hidden;
+    padding-top: 8px;
+  }
+  .pc-bar {
+    position: absolute; left: 0; right: 0; height: 20px;
+    background: rgba(56, 189, 248, 0.16);
+    border-top: 1px solid rgba(56, 189, 248, 0.4);
+    border-bottom: 1px solid rgba(56, 189, 248, 0.4);
+    display: none;
+  }
+  pre.code-hl {
+    position: absolute; inset: 0; z-index: 2; margin: 0; pointer-events: none;
+    overflow: hidden; background: transparent; color: #e2e8f0;
+    font-family: var(--mono); font-size: 12.5px; line-height: 20px;
+    padding: 8px 12px 40px 10px; tab-size: 8; white-space: pre;
+    font-variant-ligatures: none;
+  }
+  .hl-cmt { color: #64748b; font-style: italic; }
+  .hl-str { color: #34d399; }
+  .hl-dir { color: #c084fc; font-weight: 600; }
+  .hl-op  { color: #38bdf8; font-weight: 600; }
+  .hl-reg { color: #fbbf24; }
+  .hl-num { color: #fb923c; }
+  .hl-lbl { color: #a5b4fc; }
+  .hl-sym { color: #67e8f9; }
+  textarea.code-input {
+    position: relative; z-index: 3; width: 100%; height: 100%;
+    background: transparent; color: transparent; -webkit-text-fill-color: transparent;
+    border: none; outline: none; resize: none;
+    font-family: var(--mono); font-size: 12.5px; line-height: 20px;
+    padding: 8px 12px 40px 10px; tab-size: 8; white-space: pre; overflow: auto;
+    user-select: text; -webkit-user-select: text; caret-color: var(--accent);
+    font-variant-ligatures: none;
+  }
+  textarea.code-input::selection { background: rgba(56, 189, 248, 0.28); }
+
+  /* Floating editor hover tooltip */
+  .hover-tip {
+    position: fixed; z-index: 1500; pointer-events: none; display: none;
+    background: rgba(15, 23, 42, 0.96); border: 1px solid var(--border-hi);
+    border-radius: 5px; padding: 6px 9px; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+    font-family: var(--mono); font-size: 11px; line-height: 1.45; color: var(--text-0);
+    max-width: 340px;
+  }
+  .hover-tip .ht-head { color: var(--accent); font-weight: 700; margin-bottom: 2px; }
+  .hover-tip .ht-sub  { color: var(--text-2); font-size: 10.5px; }
+  .hover-tip .ht-val  { color: #e2e8f0; }
+
+  /* Editable hints */
+  tr[data-reg] td.c-hex, tr[data-reg] td.c-alt { cursor: pointer; }
+  tr[data-reg]:hover td.c-hex { text-decoration: underline dotted rgba(56,189,248,0.55); }
+  .spec-cell[data-spec] { cursor: pointer; }
+  .spec-cell[data-spec]:hover { border-color: var(--accent); }
+  .mb[data-maddr] { cursor: pointer; }
+  .mb[data-maddr]:hover { background: rgba(56,189,248,0.28); color: #fff; border-radius: 2px; }
+
+  /* StdIn + Args panel */
+  .stdin-wrap { display: flex; flex-direction: column; width: 100%; height: 100%; }
+  .args-bar {
+    display: flex; align-items: center; gap: 8px; padding: 6px 10px;
+    background: #0d1320; border-bottom: 1px solid var(--border); flex-shrink: 0;
+  }
+  .args-lbl { font-family: var(--mono); font-size: 11px; color: var(--accent); font-weight: 600; white-space: nowrap; }
+  .args-inp {
+    flex: 1; height: 24px; background: var(--bg-0); color: var(--text-0);
+    border: 1px solid var(--border); border-radius: 4px; padding: 0 8px;
+    font-family: var(--mono); font-size: 11.5px; outline: none;
+    user-select: text; -webkit-user-select: text;
+  }
+  .args-inp:focus { border-color: var(--accent); }
+
+  /* Disassembly view */
+  .disasm-wrap {
+    flex: 1; overflow: auto; background: #0a0f18;
+    font-family: var(--mono); font-size: 11.5px; display: block;
+  }
+  table.data-tbl { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 11.5px; }
+  table.data-tbl th {
+    position: sticky; top: 0; z-index: 2; background: var(--bg-1);
+    color: var(--text-2); text-align: left; font-weight: 600;
+    padding: 5px 8px; border-bottom: 1px solid var(--border); font-size: 10.5px;
+  }
+  table.data-tbl td {
+    padding: 3px 8px; border-bottom: 1px solid rgba(30, 43, 64, 0.55);
+    white-space: nowrap; color: var(--text-1);
+  }
+  table.data-tbl tr:hover td { background: rgba(56, 189, 248, 0.07); }
+  table.data-tbl tr.row-pc td { background: rgba(56, 189, 248, 0.18); color: #fff; font-weight: 600; }
+  table.data-tbl tr.row-chg td { background: rgba(52, 211, 153, 0.14); color: #ecfdf5; }
+  .c-addr { color: var(--indigo); }
+  .c-hex  { color: #93c5fd; }
+  .c-op   { color: #f8fafc; }
+  .c-dim  { color: var(--text-2); }
+  .c-bp   { color: var(--red); cursor: pointer; }
+
+  /* Bottom dock (Console / StdIn / Trace) */
+  .pane-bottom {
+    flex: 1; min-height: 110px; display: flex; flex-direction: column; overflow: hidden;
+    background: #0a0e16;
+  }
+  .bottom-body { flex: 1; overflow: auto; position: relative; }
+  .tab-panel { display: none; width: 100%; height: 100%; overflow: auto; }
+  .tab-panel.active { display: block; }
+  .console-out {
+    padding: 8px 12px; font-family: var(--mono); font-size: 12px; line-height: 1.5;
+    white-space: pre-wrap; word-break: break-word; color: #d1fae5;
+    user-select: text; -webkit-user-select: text;
+  }
+  .console-err {
+    padding: 4px 12px; font-family: var(--mono); font-size: 11.5px;
+    color: var(--red); cursor: pointer; border-left: 2px solid var(--red);
+    background: rgba(248, 113, 113, 0.08); margin: 4px 10px; border-radius: 2px;
+  }
+  .console-err:hover { background: rgba(248, 113, 113, 0.16); }
+  .console-sys {
+    padding: 4px 12px; font-family: var(--mono); font-size: 11px; color: var(--text-2);
+  }
+  textarea.stdin-box {
+    width: 100%; height: 100%; border: none; outline: none; resize: none;
+    background: #0b1019; color: var(--text-0); padding: 10px 12px;
+    font-family: var(--mono); font-size: 12px; line-height: 1.5;
+    user-select: text; -webkit-user-select: text;
+  }
+
+  /* Right Inspector */
+  .insp-body { flex: 1; overflow: hidden; position: relative; }
+  .insp-panel { display: none; width: 100%; height: 100%; flex-direction: column; overflow: hidden; }
+  .insp-panel.active { display: flex; }
+
+  /* Register stack bar */
+  .rstack-card {
+    padding: 8px 10px; background: #0c121d; border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .rstack-meta {
+    display: flex; justify-content: space-between; align-items: center;
+    font-family: var(--mono); font-size: 10.5px; color: var(--text-2); margin-bottom: 5px;
+  }
+  .rstack-meta b { color: var(--text-0); }
+  .rstack-bar {
+    height: 8px; border-radius: 4px; background: #172033; overflow: hidden;
+    display: flex; border: 1px solid var(--border);
+  }
+  .rs-local { background: linear-gradient(90deg, #0284c7, #38bdf8); transition: width 0.15s; }
+  .rs-marg  { background: transparent; flex: 1; }
+  .rs-glob  { background: linear-gradient(90deg, #7c3aed, #a78bfa); transition: width 0.15s; }
+
+  /* rA decoder pills */
+  .ra-card {
+    padding: 6px 10px; background: #0b1019; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    flex-wrap: wrap; flex-shrink: 0; font-family: var(--mono); font-size: 10.5px;
+  }
+  .ra-pills { display: flex; align-items: center; gap: 3px; }
+  .ra-bit {
+    padding: 1px 5px; border-radius: 3px; font-weight: 700; font-size: 10px;
+    border: 1px solid var(--border); color: var(--text-2); background: var(--bg-2);
+  }
+  .ra-bit.en { border-color: var(--amber); color: var(--amber); }
+  .ra-bit.hit { background: rgba(248, 113, 113, 0.25); border-color: var(--red); color: #fecaca; }
+  .ra-rm {
+    padding: 1px 6px; border-radius: 3px; background: var(--accent-dim);
+    border: 1px solid rgba(56,189,248,0.4); color: var(--accent); font-weight: 600;
+  }
+
+  /* Call Stack panel */
+  .cstack-card {
+    display: none; padding: 5px 10px; background: #0a101a;
+    border-bottom: 1px solid var(--border); max-height: 88px; overflow: auto;
+    flex-shrink: 0; font-family: var(--mono); font-size: 10.5px;
+  }
+  .cstack-card.show { display: block; }
+  .cstack-hdr {
+    color: var(--text-2); font-size: 10px; font-weight: 600; margin-bottom: 3px;
+    display: flex; justify-content: space-between;
+  }
+  .cstack-row {
+    display: flex; align-items: center; gap: 6px; padding: 2px 4px;
+    border-radius: 3px; cursor: pointer; color: var(--text-1);
+  }
+  .cstack-row:hover { background: rgba(56,189,248,0.1); color: #fff; }
+  .cstack-dep { color: var(--purple); font-weight: 700; min-width: 18px; }
+  .cstack-tgt { color: var(--accent); font-weight: 600; }
+  .cstack-ret { color: var(--text-2); margin-left: auto; }
+
+  /* Memory Watchpoints bar */
+  .watch-bar {
+    padding: 5px 10px; background: #0a101a; border-bottom: 1px solid var(--border);
+    display: flex; flex-wrap: wrap; align-items: center; gap: 5px; flex-shrink: 0;
+    font-family: var(--mono); font-size: 10.5px;
+  }
+  .watch-pill {
+    display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 6px;
+    border-radius: 999px; background: rgba(251,191,36,0.14);
+    border: 1px solid rgba(251,191,36,0.45); color: #fde68a; font-size: 10px;
+  }
+  .watch-pill.hit {
+    background: rgba(248,113,113,0.25); border-color: var(--red); color: #fecaca;
+  }
+  .watch-x {
+    border: none; background: transparent; color: inherit; cursor: pointer;
+    font-size: 11px; line-height: 1; padding: 0 2px; opacity: 0.75;
+  }
+  .watch-x:hover { opacity: 1; color: #fff; }
+
+  /* 256-Program Command Palette Modal */
+  .pal-box {
+    width: 680px; max-width: 92vw; max-height: 82vh;
+    background: var(--bg-1); border: 1px solid var(--border-hi);
+    border-radius: 10px; box-shadow: 0 24px 64px rgba(0,0,0,0.72);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .pal-head {
+    padding: 12px 14px 8px; border-bottom: 1px solid var(--border);
+    background: #0b111c;
+  }
+  .pal-inp {
+    width: 100%; height: 34px; background: var(--bg-0); color: var(--text-0);
+    border: 1px solid var(--border-hi); border-radius: 6px; padding: 0 10px;
+    font-size: 13px; outline: none; user-select: text; -webkit-user-select: text;
+  }
+  .pal-inp:focus { border-color: var(--accent); }
+  .pal-filters {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 8px;
+  }
+  .pal-chip {
+    height: 21px; padding: 0 8px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--bg-2);
+    color: var(--text-2); font-size: 10.5px; cursor: pointer;
+  }
+  .pal-chip:hover { color: var(--text-0); border-color: var(--border-hi); }
+  .pal-chip.active { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .pal-list {
+    flex: 1; overflow: auto; padding: 6px 8px; max-height: 52vh;
+  }
+  .pal-item {
+    display: flex; align-items: center; gap: 8px; padding: 7px 10px;
+    border-radius: 6px; cursor: pointer; border: 1px solid transparent;
+  }
+  .pal-item:hover, .pal-item.sel {
+    background: rgba(56,189,248,0.13); border-color: rgba(56,189,248,0.35);
+  }
+  .pal-idx { font-family: var(--mono); font-size: 10.5px; color: var(--text-2); min-width: 34px; }
+  .pal-main { flex: 1; min-width: 0; }
+  .pal-title { font-size: 12px; color: var(--text-0); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pal-sub { font-family: var(--mono); font-size: 10px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pal-foot {
+    padding: 7px 14px; border-top: 1px solid var(--border); background: #0b111c;
+    display: flex; justify-content: space-between; align-items: center;
+    font-family: var(--mono); font-size: 10.5px; color: var(--text-2);
+  }
+
+  .reg-toolbar {
+    padding: 5px 10px; background: var(--bg-1); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-shrink: 0;
+  }
+  .reg-scroll { flex: 1; overflow: auto; }
+  .badge-k {
+    display: inline-block; width: 16px; text-align: center; border-radius: 3px;
+    font-size: 9.5px; font-weight: 700; padding: 0 2px;
+  }
+  .badge-k.L { background: rgba(56,189,248,0.18); color: #38bdf8; }
+  .badge-k.G { background: rgba(167,139,250,0.2); color: #c4b5fd; }
+  .badge-k.M { background: rgba(100,116,139,0.18); color: #64748b; }
+
+  .spec-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+    padding: 8px 10px; background: #0c111b; border-top: 1px solid var(--border);
+    max-height: 36%; overflow: auto; flex-shrink: 0;
+  }
+  .spec-cell {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 3px 6px; border-radius: 3px; background: var(--bg-1);
+    border: 1px solid rgba(30,43,64,0.7); font-family: var(--mono); font-size: 10.5px;
+  }
+  .spec-cell.chg { border-color: var(--green); background: rgba(52,211,153,0.14); }
+  .spec-cell .sn { color: var(--amber); font-weight: 600; }
+  .spec-cell .sv { color: var(--text-1); }
+
+  /* Memory Inspector */
+  .mem-bar {
+    padding: 6px 10px; background: #0c121d; border-bottom: 1px solid var(--border);
+    display: flex; flex-wrap: wrap; align-items: center; gap: 4px; flex-shrink: 0;
+  }
+  .mem-input {
+    height: 22px; width: 165px; background: var(--bg-0); color: var(--text-0);
+    border: 1px solid var(--border); border-radius: 3px; padding: 0 6px;
+    font-family: var(--mono); font-size: 11px; outline: none;
+    user-select: text; -webkit-user-select: text;
+  }
+  .mem-input:focus { border-color: var(--accent); }
+  .mem-dump {
+    flex: 1; overflow: auto; padding: 6px 8px; font-family: var(--mono); font-size: 11.5px;
+    line-height: 1.65; background: #0a0f18; user-select: text; -webkit-user-select: text;
+  }
+  .mem-row { display: flex; gap: 10px; white-space: pre; }
+  .mem-row:hover { background: rgba(56,189,248,0.06); }
+  .mem-bytes { display: flex; gap: 4px; }
+  .mb { color: #cbd5e1; }
+  .mb.zero { color: #475569; }
+  .mb.wr { background: rgba(251, 191, 36, 0.28); color: #fef08a; border-radius: 2px; padding: 0 1px; }
+  .mem-asc { color: #64748b; border-left: 1px solid var(--border); padding-left: 8px; }
+
+  /* ISA search */
+  .isa-search-bar {
+    padding: 6px 10px; background: #0c121d; border-bottom: 1px solid var(--border); flex-shrink: 0;
+  }
+  .isa-search {
+    width: 100%; height: 24px; background: var(--bg-0); color: var(--text-0);
+    border: 1px solid var(--border); border-radius: 4px; padding: 0 8px;
+    font-size: 11.5px; outline: none; user-select: text; -webkit-user-select: text;
+  }
+  .isa-search:focus { border-color: var(--accent); }
+
+  /* Save script dialog modal */
+  .modal-bg {
+    position: fixed; inset: 0; z-index: 2000; background: rgba(2, 6, 14, 0.72);
+    display: none; align-items: center; justify-content: center;
+  }
+  .modal-bg.open { display: flex; }
+  .modal-box {
+    width: 380px; background: var(--bg-1); border: 1px solid var(--border-hi);
+    border-radius: 8px; padding: 16px; box-shadow: 0 18px 40px rgba(0,0,0,0.55);
+  }
+  .modal-title { font-size: 13.5px; font-weight: 600; margin-bottom: 10px; }
+  .modal-inp {
+    width: 100%; height: 30px; background: var(--bg-0); color: var(--text-0);
+    border: 1px solid var(--border-hi); border-radius: 4px; padding: 0 8px;
+    font-size: 12px; outline: none; margin-bottom: 12px;
+    user-select: text; -webkit-user-select: text;
+  }
+  .modal-hint { font-family: var(--mono); font-size: 11px; color: var(--text-2); margin-bottom: 8px; }
+  .modal-err { font-family: var(--mono); font-size: 11px; color: var(--red); margin: -6px 0 8px; display: none; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 6px; }
+</style>
+</head>
+<body>
+<!-- Frameless resize handles -->
+<div class="rz l"  data-edge="1"></div>
+<div class="rz r"  data-edge="2"></div>
+<div class="rz t"  data-edge="3"></div>
+<div class="rz b"  data-edge="6"></div>
+<div class="rz tl" data-edge="4"></div>
+<div class="rz tr" data-edge="5"></div>
+<div class="rz bl" data-edge="7"></div>
+<div class="rz br" data-edge="8"></div>
+
+<!-- Row 1: Independent Titlebar -->
+<header class="titlebar" id="titlebar">
+  <div class="brand">
+    <div class="brand-logo">M</div>
+    <span class="brand-title" data-i18n="MMIX Studio">MMIX Studio</span>
+    <span class="state-pill ready" id="statePill" data-noi18n>READY</span>
+    <span class="title-sub" id="titleSub" data-noi18n>TAOCP MMIX 64-bit IDE &amp; Debugger</span>
+    <span class="diff-pill" id="diffPill" title="TAOCP Knuth Difficulty Rating (00-50)" data-noi18n></span>
+  </div>
+
+  <div class="titlebar-right">
+    <div class="win-btns" id="winBtns">
+      <button class="win-btn" id="btnMin" title="最小化">&#8211;</button>
+      <button class="win-btn" id="btnMax" title="最大化 / 还原">&#9744;</button>
+      <button class="win-btn close" id="btnClose" title="关闭">&#10005;</button>
+    </div>
+  </div>
+</header>
+
+<!-- Row 2: Independent IDE Menubar -->
+<nav class="menubar" id="menubar" aria-label="主菜单">
+  <div class="menu-list">
+    <div class="menu-wrap" data-menu="file">
+      <button class="menu-trigger" data-mtrigger="file">文件</button>
+      <div class="menu-drop">
+        <button class="menu-item" data-act="open"><span class="mi-l"><span class="mi-chk"></span>打开 .mms / .mmo...</span><span class="mi-k"></span></button>
+        <button class="menu-item" data-act="save"><span class="mi-l"><span class="mi-chk"></span>保存到我的脚本...</span><span class="mi-k"></span></button>
+        <button class="menu-item" id="miDelScript" data-act="delScript" disabled><span class="mi-l"><span class="mi-chk"></span>删除当前保存脚本</span><span class="mi-k"></span></button>
+        <div class="menu-sep"></div>
+        <button class="menu-item" data-act="exportMms"><span class="mi-l"><span class="mi-chk"></span>导出 .mms 源码...</span><span class="mi-k"></span></button>
+        <button class="menu-item" data-act="exportMmo"><span class="mi-l"><span class="mi-chk"></span>导出 Knuth .mmo 目标文件...</span><span class="mi-k"></span></button>
+        <div class="menu-sep"></div>
+        <button class="menu-item" data-act="close"><span class="mi-l"><span class="mi-chk"></span>退出</span><span class="mi-k">Alt+F4</span></button>
+      </div>
+    </div>
+
+    <div class="menu-wrap" data-menu="programs">
+      <button class="menu-trigger" data-mtrigger="programs">程序库</button>
+      <div class="menu-drop">
+        <button class="menu-item" data-act="palette" data-pvol="all"><span class="mi-l"><span class="mi-chk"></span>搜索 256 个 TAOCP 程序...</span><span class="mi-k">Ctrl+K</span></button>
+        <div class="menu-sep"></div>
+        <button class="menu-item" data-act="palette" data-pvol="examples"><span class="mi-l"><span class="mi-chk"></span>正文典藏例程 (64)</span><span class="mi-k"></span></button>
+        <button class="menu-item" data-act="palette" data-pvol="exercises"><span class="mi-l"><span class="mi-chk"></span>Knuth 难度分级习题 (192)</span><span class="mi-k">[15]-[40]</span></button>
+        <div class="menu-sep"></div>
+        <button class="menu-item" data-act="palette" data-pvol="v1"><span class="mi-l"><span class="mi-chk"></span>Vol. 1 基本算法 / MMIX</span><span class="mi-k"></span></button>
+        <button class="menu-item" data-act="palette" data-pvol="v2"><span class="mi-l"><span class="mi-chk"></span>Vol. 2 半数值算法</span><span class="mi-k"></span></button>
+        <button class="menu-item" data-act="palette" data-pvol="v3"><span class="mi-l"><span class="mi-chk"></span>Vol. 3 排序与查找</span><span class="mi-k"></span></button>
+        <button class="menu-item" data-act="palette" data-pvol="v4"><span class="mi-l"><span class="mi-chk"></span>Vol. 4A/4B 组合与 SAT/DLX</span><span class="mi-k"></span></button>
+      </div>
+    </div>
+
+    <div class="menu-wrap" data-menu="debug">
+      <button class="menu-trigger" data-mtrigger="debug">调试</button>
+      <div class="menu-drop">
+        <button class="menu-item" data-act="assemble"><span class="mi-l"><span class="mi-chk"></span>汇编并加载</span><span class="mi-k">F7</span></button>
+        <button class="menu-item" id="miRun" data-act="run"><span class="mi-l"><span class="mi-chk"></span>运行 / 继续</span><span class="mi-k">F5</span></button>
+        <button class="menu-item" id="miStop" data-act="stop" disabled><span class="mi-l"><span class="mi-chk"></span>暂停执行</span><span class="mi-k">Shift+F5</span></button>
+        <div class="menu-sep"></div>
+        <button class="menu-item" id="miStepBack" data-act="stepBack" disabled><span class="mi-l"><span class="mi-chk"></span>单步回退 (Step Back)</span><span class="mi-k">Alt+&#8592;</span></button>
+        <button class="menu-item" data-act="step"><span class="mi-l"><span class="mi-chk"></span>单步步入 (Step Into)</span><span class="mi-k">F11</span></button>
+        <button class="menu-item" data-act="stepOver"><span class="mi-l"><span class="mi-chk"></span>单步步过 (Step Over)</span><span class="mi-k">F10</span></button>
+        <button class="menu-item" data-act="stepOut"><span class="mi-l"><span class="mi-chk"></span>跳出子程序 (Step Out)</span><span class="mi-k">Shift+F11</span></button>
+        <button class="menu-item" data-act="reset"><span class="mi-l"><span class="mi-chk"></span>重置虚拟机</span><span class="mi-k">Ctrl+R</span></button>
+        <div class="menu-sep"></div>
+        <button class="menu-item" data-act="toggleProf"><span class="mi-l"><span class="mi-chk" id="miChkProf"></span>行级热点 Profiler 热力图</span><span class="mi-k"></span></button>
+        <button class="menu-item" data-act="clearBps"><span class="mi-l"><span class="mi-chk"></span>清除全部断点</span><span class="mi-k"></span></button>
+        <button class="menu-item" data-act="clearWatches"><span class="mi-l"><span class="mi-chk"></span>清除全部内存观察点</span><span class="mi-k"></span></button>
+      </div>
+    </div>
+
+    <div class="menu-wrap" data-menu="view">
+      <button class="menu-trigger" data-mtrigger="view">视图</button>
+      <div class="menu-drop">
+        <button class="menu-item" data-act="togglePane" data-pane="editor"><span class="mi-l"><span class="mi-chk" data-mchk="editor">&#10003;</span>编辑器</span><span class="mi-k"></span></button>
+        <button class="menu-item" data-act="togglePane" data-pane="disasm"><span class="mi-l"><span class="mi-chk" data-mchk="disasm"></span>反汇编</span><span class="mi-k"></span></button>
+        <button class="menu-item" data-act="togglePane" data-pane="bottom"><span class="mi-l"><span class="mi-chk" data-mchk="bottom">&#10003;</span>控制台 / StdIn / 轨迹</span><span class="mi-k"></span></button>
+        <button class="menu-item" data-act="togglePane" data-pane="inspector"><span class="mi-l"><span class="mi-chk" data-mchk="inspector">&#10003;</span>寄存器 / 内存 / 符号 / 指令</span><span class="mi-k"></span></button>
+        <div class="menu-sep"></div>
+        <button class="menu-item" data-act="restoreLayout"><span class="mi-l"><span class="mi-chk"></span>恢复默认窗口布局</span><span class="mi-k"></span></button>
+        <div class="menu-sep"></div>
+        <button class="menu-item" data-act="toggleLang"><span class="mi-l"><span class="mi-chk"></span>切换界面语言 (中 / EN)</span><span class="mi-k" id="menuLangVal">EN</span></button>
+      </div>
+    </div>
+
+    <div class="menu-wrap" data-menu="help">
+      <button class="menu-trigger" data-mtrigger="help">帮助</button>
+      <div class="menu-drop">
+        <button class="menu-item" data-act="openIsa"><span class="mi-l"><span class="mi-chk"></span>MMIX 256 指令速查参考</span><span class="mi-k"></span></button>
+        <div class="menu-sep"></div>
+        <button class="menu-item" data-act="about"><span class="mi-l"><span class="mi-chk"></span>关于 MMIX Studio</span><span class="mi-k">v1.0.0</span></button>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- Row 3: Compact Icon + Tooltip Toolbar -->
+<div class="toolbar" id="toolbar">
+  <div class="toolbar-group">
+    <select class="ctrl-select" id="selPreset" title="选择 TAOCP 正文例程、难度分级习题或已保存脚本"></select>
+    <button class="tb-btn" id="btnPalette" title="快速搜索 256 个 TAOCP 程序 (Ctrl+K)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></button>
+    <button class="tb-btn tb-danger" id="btnDelScript" title="删除当前保存的脚本"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg></button>
+    <div class="sep-v"></div>
+    <button class="tb-btn" id="btnOpen" title="打开 .mms / .mmo 文件"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></button>
+    <button class="tb-btn" id="btnSave" title="保存到我的脚本"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg></button>
+    <button class="tb-btn" id="btnExport" title="导出 .mms 源码文件"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></button>
+    <button class="tb-btn" id="btnExportMmo" title="导出 Knuth .mmo 二进制目标文件"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/><line x1="1" y1="9" x2="4" y2="9"/><line x1="20" y1="9" x2="23" y2="9"/></svg></button>
+    <div class="sep-v"></div>
+    <button class="tb-btn tb-asm" id="btnAssemble" title="汇编并加载 (F7)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg></button>
+    <button class="tb-btn tb-run" id="btnRun" title="运行 / 继续 (F5)"><svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg></button>
+    <button class="tb-btn tb-stop" id="btnStop" title="暂停执行 (Shift+F5)"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg></button>
+    <button class="tb-btn tb-back" id="btnStepBack" title="单步回退 Step Back (Alt+← / Shift+F10)" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg><span class="undo-cnt" id="undoCnt">0</span></button>
+    <button class="tb-btn tb-step" id="btnStep" title="单步步入 Step Into (F11)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="3" x2="12" y2="15"/><polyline points="7 10 12 15 17 10"/><circle cx="12" cy="20" r="1.8" fill="currentColor" stroke="none"/></svg></button>
+    <button class="tb-btn tb-step" id="btnStepOver" title="单步步过 Step Over (F10)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 13a8 8 0 0 1 15-2"/><polyline points="19 6 19 11 14 11"/><circle cx="12" cy="19" r="1.8" fill="currentColor" stroke="none"/></svg></button>
+    <button class="tb-btn tb-step" id="btnStepOut" title="跳出子程序 Step Out (Shift+F11)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="15" x2="12" y2="3"/><polyline points="7 8 12 3 17 8"/><circle cx="12" cy="20" r="1.8" fill="currentColor" stroke="none"/></svg></button>
+    <button class="tb-btn" id="btnReset" title="重置虚拟机 (Ctrl+R)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/></svg></button>
+  </div>
+
+  <div class="pane-toggles" id="paneToggles">
+    <button class="pane-toggle active" data-togglepane="editor" aria-pressed="true" title="显示 / 隐藏 编辑器子窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg></button>
+    <button class="pane-toggle" data-togglepane="disasm" aria-pressed="false" title="显示 / 隐藏 反汇编子窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="9" x2="11" y2="9"/><line x1="14" y1="9" x2="17" y2="9"/><line x1="7" y1="13" x2="10" y2="13"/><line x1="13" y1="13" x2="17" y2="13"/><line x1="7" y1="17" x2="12" y2="17"/></svg></button>
+    <button class="pane-toggle active" data-togglepane="bottom" aria-pressed="true" title="显示 / 隐藏 控制台 / StdIn / 执行轨迹"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="14" x2="21" y2="14"/><polyline points="7 18 9 17 7 16"/></svg></button>
+    <button class="pane-toggle active" data-togglepane="inspector" aria-pressed="true" title="显示 / 隐藏 寄存器 / 内存 / 符号表 / 指令参考"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="14" y1="3" x2="14" y2="21"/><line x1="17" y1="8" x2="18.5" y2="8"/><line x1="17" y1="12" x2="18.5" y2="12"/><line x1="17" y1="16" x2="18.5" y2="16"/></svg></button>
+  </div>
+</div>
+
+<!-- Telemetry Status Bar -->
+<div class="statbar" data-noi18n>
+  <div class="stat-group">
+    <span class="stat-kv pc">PC: <b id="stPc">#0000000000000100</b></span>
+    <span class="stat-kv">Steps: <b id="stSteps">0</b></span>
+    <span class="stat-kv cost">mems(&mu;): <b id="stMems">0</b></span>
+    <span class="stat-kv cost">oops(&upsilon;): <b id="stOops">0</b></span>
+    <span class="stat-kv">rL/rG: <b id="stLg">0 / 255</b></span>
+  </div>
+  <div class="stat-group">
+    <span id="stCursor">Ln 1, Col 1</span>
+    <span id="stBps">0 BPs</span>
+  </div>
+</div>
+
+<!-- Main Dual-Pane Workbench -->
+<main class="workbench" id="workbench">
+  <!-- LEFT COLUMN: Independent Editor / Disassembly + Independent Bottom Console -->
+  <section class="col-left" id="colLeft">
+    <div class="pane-code" id="paneCode">
+      <!-- Independent Sub-Pane 1: Editor -->
+      <div class="sub-pane" id="paneEditor">
+        <div class="pane-head">
+          <div class="pane-label">
+            <span data-i18n="编辑器">编辑器</span>
+          </div>
+          <div class="mini-tools">
+            <button class="mini-btn" id="btnProf" title="Toggle Per-Line Execution Profiler Heatmap">Prof</button>
+            <button class="mini-btn" id="btnClearBps">Clear BPs</button>
+            <button class="pane-close" data-hidepane="editor" title="隐藏 编辑器">&#10005;</button>
+          </div>
+        </div>
+        <div class="editor-wrap" id="editorWrap">
+          <div class="gutter" id="gutter" data-noi18n></div>
+          <div class="editor-surface">
+            <div class="pc-backdrop" id="pcBackdrop"><div class="pc-bar" id="pcBar"></div></div>
+            <pre class="code-hl" id="codeHighlight" aria-hidden="true" data-noi18n></pre>
+            <textarea class="code-input" id="codeInput" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" data-noi18n></textarea>
+          </div>
+        </div>
+      </div>
+
+      <div class="v-splitter" id="codeSplitter"></div>
+
+      <!-- Independent Sub-Pane 2: Disassembly -->
+      <div class="sub-pane" id="paneDisasm">
+        <div class="pane-head">
+          <div class="pane-label">
+            <span data-i18n="反汇编">反汇编</span>
+            <span class="pl-meta" id="disasmCount" data-noi18n></span>
+          </div>
+          <div class="mini-tools">
+            <button class="pane-close" data-hidepane="disasm" title="隐藏 反汇编">&#10005;</button>
+          </div>
+        </div>
+        <div class="disasm-wrap" id="disasmWrap" data-noi18n>
+          <table class="data-tbl">
+            <thead>
+              <tr><th>BP</th><th>Address</th><th>Tetra</th><th>Disassembly</th><th>Line</th></tr>
+            </thead>
+            <tbody id="disasmBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="h-splitter" id="hSplitter"></div>
+
+    <!-- Independent Sub-Pane 3: Bottom Console / StdIn / Trace -->
+    <div class="pane-bottom" id="paneBottom">
+      <div class="pane-head">
+        <div class="tab-bar" id="bottomTabs">
+          <button class="tab-btn active" data-btab="console" data-i18n="控制台">控制台</button>
+          <button class="tab-btn" data-btab="stdin" data-i18n="标准输入 (StdIn)">StdIn &amp; Args</button>
+          <button class="tab-btn" data-btab="trace" data-i18n="执行轨迹">执行轨迹</button>
+        </div>
+        <div class="mini-tools">
+          <button class="mini-btn" id="btnCopyOut">Copy StdOut</button>
+          <button class="pane-close" data-hidepane="bottom" title="隐藏 控制台">&#10005;</button>
+        </div>
+      </div>
+      <div class="bottom-body">
+        <div class="tab-panel active" id="panelConsole" data-noi18n>
+          <div id="asmErrList"></div>
+          <div class="console-out" id="consoleOut"></div>
+          <div class="console-sys" id="consoleSys"></div>
+        </div>
+        <div class="tab-panel" id="panelStdin" data-noi18n>
+          <div class="stdin-wrap">
+            <div class="args-bar">
+              <span class="args-lbl">Args (argv):</span>
+              <input class="args-inp" id="argsBox" placeholder="Optional argv tokens for Pool_Segment ($0=argc, $1=argv), e.g. TAOCP MMIX 2009">
+            </div>
+            <textarea class="stdin-box" id="stdinBox" placeholder="Enter StdIn lines for TRAP 0,Fgets,StdIn or Fread..."></textarea>
+          </div>
+        </div>
+        <div class="tab-panel" id="panelTrace" data-noi18n>
+          <table class="data-tbl">
+            <thead>
+              <tr><th>#Step</th><th>PC</th><th>Tetra</th><th>Instruction</th><th>Dest = Value</th></tr>
+            </thead>
+            <tbody id="traceBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="v-splitter" id="vSplitter"></div>
+
+  <!-- Independent Sub-Pane 4: Right Inspector (Registers / Memory / Symbols / ISA) -->
+  <aside class="col-right" id="colRight">
+    <div class="pane-head">
+      <div class="tab-bar" id="inspTabs">
+        <button class="tab-btn active" data-itab="regs" data-i18n="寄存器">寄存器</button>
+        <button class="tab-btn" data-itab="mem" data-i18n="内存">内存</button>
+        <button class="tab-btn" data-itab="syms" data-i18n="符号表">符号表</button>
+        <button class="tab-btn" data-itab="isa" data-i18n="指令参考">指令参考</button>
+      </div>
+      <div class="mini-tools">
+        <button class="pane-close" data-hidepane="inspector" title="隐藏 寄存器/检视器">&#10005;</button>
+      </div>
+    </div>
+
+    <div class="insp-body">
+      <!-- REGISTERS TAB -->
+      <div class="insp-panel active" id="inspRegs" data-noi18n>
+        <div class="rstack-card">
+          <div class="rstack-meta">
+            <span>Stack: <b id="rsInfo">rL=0, rG=255, Depth=0</b></span>
+            <span>rO=<b id="rsRO">#6000000000000000</b></span>
+          </div>
+          <div class="rstack-bar" title="Local ($0..rL-1) | Marginal | Global (rG..$255)">
+            <div class="rs-local" id="rsLocalBar" style="width:0%"></div>
+            <div class="rs-marg"></div>
+            <div class="rs-glob" id="rsGlobBar" style="width:1%"></div>
+          </div>
+        </div>
+
+        <div class="ra-card">
+          <span class="ra-rm" id="raRound">ROUND_NEAR</span>
+          <div class="ra-pills" id="raPills" title="TAOCP rA Exception Flags (D V W I O U Z X)"></div>
+        </div>
+
+        <div class="cstack-card" id="callStackCard">
+          <div class="cstack-hdr"><span>Call Stack (PUSHJ / PUSHGO)</span><span id="cstackDepth">0</span></div>
+          <div id="callStackList"></div>
+        </div>
+
+        <div class="reg-toolbar">
+          <div class="mini-tools" id="regFilterBar">
+            <button class="mini-btn active" data-rfilt="active">Active</button>
+            <button class="mini-btn" data-rfilt="nonzero">Non-Zero</button>
+            <button class="mini-btn" data-rfilt="all">All 256</button>
+          </div>
+          <div class="mini-tools">
+            <button class="mini-btn" id="btnToggleFlt">IEEE Float</button>
+          </div>
+        </div>
+
+        <div class="reg-scroll">
+          <table class="data-tbl">
+            <thead>
+              <tr><th>Reg</th><th>K</th><th>Hex (64-bit)</th><th id="thRegAlt">Signed Dec</th></tr>
+            </thead>
+            <tbody id="genRegBody"></tbody>
+          </table>
+        </div>
+
+        <div class="spec-grid" id="specRegGrid"></div>
+      </div>
+
+      <!-- MEMORY TAB -->
+      <div class="insp-panel" id="inspMem" data-noi18n>
+        <div class="mem-bar">
+          <input class="mem-input" id="memAddrInput" value="2000000000000000" placeholder="Hex address">
+          <button class="mini-btn" id="btnMemGo">Go</button>
+          <button class="mini-btn" data-mjump="0000000000000100">Text</button>
+          <button class="mini-btn" data-mjump="2000000000000000">Data</button>
+          <button class="mini-btn" data-mjump="4000000000000000">Pool</button>
+          <button class="mini-btn" data-mjump="6000000000000000">Stack</button>
+          <button class="mini-btn" id="btnMemPc">@PC</button>
+          <button class="mini-btn" id="btnMemRo">rO</button>
+        </div>
+        <div class="watch-bar" id="watchBar">
+          <span class="c-dim">Watch:</span>
+          <button class="mini-btn" id="btnAddWatch" title="Break on memory write to current 8-byte octabyte">+ Watch 8B</button>
+          <button class="mini-btn" id="btnClearWatches" style="display:none">Clear</button>
+          <span id="watchList"></span>
+        </div>
+        <div class="mem-dump" id="memDump"></div>
+      </div>
+
+      <!-- SYMBOLS TAB -->
+      <div class="insp-panel" id="inspSyms" data-noi18n>
+        <div class="reg-scroll">
+          <table class="data-tbl">
+            <thead>
+              <tr><th>Symbol</th><th>Kind</th><th>Value / Address</th><th>Line</th></tr>
+            </thead>
+            <tbody id="symBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ISA REFERENCE TAB -->
+      <div class="insp-panel" id="inspIsa" data-noi18n>
+        <div class="isa-search-bar">
+          <input class="isa-search" id="isaSearch" placeholder="Filter opcode or description (e.g., MOR, DIV, PUSHJ, TRAP, FREM)...">
+        </div>
+        <div class="reg-scroll">
+          <table class="data-tbl">
+            <thead>
+              <tr><th>Opcode</th><th>Hex</th><th>Cost</th><th>TAOCP Description</th></tr>
+            </thead>
+            <tbody id="isaBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Empty state when all 4 sub-panes are hidden -->
+  <div class="empty-wb" id="emptyWorkbench">
+    <div class="empty-card">
+      <h3>所有子窗口已隐藏</h3>
+      <p>点击工具栏或下方按钮可随时独立恢复任意子窗口</p>
+      <div class="empty-btns" id="emptyRestoreBtns">
+        <button class="btn" data-showpane="editor" data-i18n="编辑器">编辑器</button>
+        <button class="btn" data-showpane="disasm" data-i18n="反汇编">反汇编</button>
+        <button class="btn" data-showpane="bottom" data-i18n="控制台">控制台</button>
+        <button class="btn" data-showpane="inspector" data-i18n="寄存器">寄存器</button>
+        <button class="btn btn-run" id="btnRestoreLayout">恢复默认布局</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- Floating Hover Inspector Tooltip -->
+<div class="hover-tip" id="hoverTip" data-noi18n></div>
+
+<!-- Save User Script Modal -->
+<div class="modal-bg" id="saveModal">
+  <div class="modal-box">
+    <div class="modal-title" data-i18n="保存">保存</div>
+    <input class="modal-inp" id="saveTitleInput" placeholder="e.g. QuickSort.mms">
+    <div class="modal-actions">
+      <button class="btn" id="btnSaveCancel">Cancel</button>
+      <button class="btn btn-run" id="btnSaveConfirm">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- 256-Program Command Palette Modal (Ctrl+K) -->
+<div class="modal-bg" id="paletteModal" data-noi18n>
+  <div class="pal-box">
+    <div class="pal-head">
+      <input class="pal-inp" id="palSearch" placeholder="Search 256 TAOCP examples & exercises by name, section, algorithm, or Knuth rating (e.g. DLX, FFT, 7.2.2, [35])...">
+      <div class="pal-filters" id="palVolBar">
+        <button class="pal-chip active" data-pvol="all">All (256)</button>
+        <button class="pal-chip" data-pvol="examples">Examples (64)</button>
+        <button class="pal-chip" data-pvol="exercises">Exercises (192)</button>
+        <button class="pal-chip" data-pvol="v1">Vol 1</button>
+        <button class="pal-chip" data-pvol="v2">Vol 2</button>
+        <button class="pal-chip" data-pvol="v3">Vol 3</button>
+        <button class="pal-chip" data-pvol="v4">Vol 4A/4B</button>
+      </div>
+      <div class="pal-filters" id="palDiffBar">
+        <span class="c-dim" style="font-size:10.5px">Difficulty:</span>
+        <button class="pal-chip active" data-pdiff="all">Any</button>
+        <button class="pal-chip" data-pdiff="easy">[15-19]</button>
+        <button class="pal-chip" data-pdiff="med">[20-24]</button>
+        <button class="pal-chip" data-pdiff="chal">[25-29]</button>
+        <button class="pal-chip" data-pdiff="hard">[30-39]</button>
+        <button class="pal-chip" data-pdiff="proj">[40]</button>
+      </div>
+    </div>
+    <div class="pal-list" id="palList"></div>
+    <div class="pal-foot">
+      <span id="palCount">0 matches</span>
+      <span>&#8593;&#8595; Select &middot; Enter Load &middot; Esc Close</span>
+    </div>
+  </div>
+</div>
+
+<!-- Live Register / Memory Edit Modal -->
+<div class="modal-bg" id="editModal" data-noi18n>
+  <div class="modal-box">
+    <div class="modal-title" id="editModalTitle">Edit Value</div>
+    <div class="modal-hint" id="editModalHint">Enter #hex (or 0x...) or signed decimal value</div>
+    <input class="modal-inp" id="editModalInput" placeholder="#0000000000000000">
+    <div class="modal-err" id="editModalErr"></div>
+    <div class="modal-actions">
+      <button class="btn" id="btnEditCancel">Cancel</button>
+      <button class="btn btn-run" id="btnEditConfirm">Apply</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  "use strict";
+  window.esc = function(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  };
+
+  var I18N_DICT = {
+    "MMIX Studio": "MMIX Studio",
+    "编辑器": "Editor",
+    "反汇编": "Disassembly",
+    "控制台": "Console",
+    "标准输入 (StdIn)": "StdIn & Args",
+    "执行轨迹": "Trace",
+    "寄存器": "Registers",
+    "内存": "Memory",
+    "符号表": "Symbols",
+    "指令参考": "ISA Ref",
+    "保存": "Save"
+  };
+
+  window.I18N = { eff: "zh", dict: I18N_DICT };
+  window.T = function(k) {
+    if (window.I18N && window.I18N.eff === "en" && I18N_DICT[k]) return I18N_DICT[k];
+    return k;
+  };
+  window.applyI18n = function() {
+    var en = (window.I18N && window.I18N.eff === "en");
+    document.querySelectorAll("[data-i18n]").forEach(function(el) {
+      var k = el.getAttribute("data-i18n");
+      el.textContent = (en && I18N_DICT[k]) ? I18N_DICT[k] : k;
+    });
+  };
+  window.loadI18n = function(_m, cb) {
+    try {
+      var saved = localStorage.getItem("mmix.lang");
+      if (saved === "en" || saved === "zh") window.I18N.eff = saved;
+    } catch (e) {}
+    window.applyI18n();
+    if (typeof cb === "function") cb();
+    return Promise.resolve(window.I18N);
+  };
+
+  window.toast = function(msg) {
+    var el = document.getElementById("mmixToast");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "mmixToast";
+      el.style.cssText =
+        "position:fixed;bottom:18px;right:18px;z-index:9999;background:#111927;color:#f8fafc;" +
+        "border:1px solid #38bdf8;border-radius:6px;padding:7px 13px;font-size:12px;" +
+        "box-shadow:0 10px 28px rgba(0,0,0,0.5);transition:opacity 0.2s;pointer-events:none;";
+      document.body.appendChild(el);
+    }
+    el.textContent = String(msg || "");
+    el.style.opacity = "1";
+    clearTimeout(el._t);
+    el._t = setTimeout(function() { el.style.opacity = "0"; }, 2600);
+  };
+
+  window.MMIXAbout = {
+    open: function(onOpenUrl) {
+      var bg = document.getElementById("aboutModal");
+      if (!bg) {
+        bg = document.createElement("div");
+        bg.id = "aboutModal";
+        bg.className = "modal-bg";
+        bg.innerHTML =
+          '<div class="modal-box" style="width:420px">' +
+          '<div class="modal-title">MMIX Studio v1.0.0</div>' +
+          '<div class="modal-hint" style="line-height:1.6;margin-bottom:14px">' +
+          'TAOCP 64-bit MMIX Virtual Machine, Two-Pass MMIXAL Assembler, Knuth .mmo Codec (full lop_stab), ' +
+          'Bit-Exact IEEE-754 FPU &amp; 256 Verified TAOCP Programs.<br><br>' +
+          'MIT License &middot; Open Source C++20</div>' +
+          '<div class="modal-actions">' +
+          '<button class="btn" id="btnAboutRepo">GitHub Repository</button>' +
+          '<button class="btn btn-run" id="btnAboutOk">Close</button>' +
+          '</div></div>';
+        document.body.appendChild(bg);
+        bg.addEventListener("click", function(e) { if (e.target === bg) bg.classList.remove("open"); });
+        document.getElementById("btnAboutOk").addEventListener("click", function() { bg.classList.remove("open"); });
+        document.getElementById("btnAboutRepo").addEventListener("click", function() {
+          if (typeof onOpenUrl === "function") onOpenUrl("https://github.com/davidapp/mmix");
+        });
+      }
+      bg.classList.add("open");
+    }
+  };
+})();
+</script>
+<!-- MMIX_WASM_START -->
+<script src="mmix_wasm.js"></script>
+<script src="mmix-wasm-bridge.js"></script>
+<!-- MMIX_WASM_END -->
+<script>
+(function() {
+  "use strict";
+
+  function rpc(method, params) {
+    if (window.mmixBridge && typeof window.mmixBridge.invoke === "function") {
+      return window.mmixBridge.invoke(method, params || {});
+    }
+    return Promise.reject(new Error("No native bridge"));
+  }
+
+  function parseResp(raw) {
+    return (typeof raw === "string") ? JSON.parse(raw) : raw;
+  }
+
+  var state = {
+    asm: { ok: false, entry: "0000000000000100", rG: 255, errors: [], symbols: [], instrs: [] },
+    runtime: null,
+    presets: [],
+    scripts: [],
+    isa: [],
+    dirty: false,
+    busy: false,
+    panes: { editor: true, disasm: false, bottom: true, inspector: true },
+    layout: { leftPct: 56, codePct: 67, editorPct: 55 },
+    regFilter: "active",
+    showFloat: false,
+    showProf: false,
+    palVol: "all",
+    palDiff: "all",
+    palSel: 0,
+    palMatches: [],
+    memBase: "2000000000000000",
+    memLen: 256,
+    lastPcLine: -1,
+    undoDepth: 0,
+    opcodeSet: new Set(["SET", "LDA", "TRAP", "TRIP", "SWYM", "SYNC", "JMP", "GO", "PUSHJ", "PUSHGO", "POP", "SAVE", "UNSAVE", "RESUME", "GET", "PUT", "GETA"]),
+    bpLineSet: new Set(),
+    errLineSet: new Set()
+  };
+
+  var MM_DIRECTIVES = new Set(["LOC", "IS", "GREG", "BYTE", "WYDE", "TETRA", "OCTA", "PREFIX", "LOCAL", "BSPEC", "ESPEC"]);
+  var MM_SPECIALS = new Set(["rB","rD","rE","rH","rJ","rM","rR","rBB","rC","rN","rO","rS","rI","rT","rTT","rK","rQ","rU","rV","rG","rL","rA","rF","rP","rW","rX","rY","rZ","rWW","rXX","rYY","rZZ"]);
+  var MM_BUILTINS = new Set(["Data_Segment","Pool_Segment","Stack_Segment","Text_Segment","StdIn","StdOut","StdErr","Halt","Fopen","Fclose","Fread","Fgets","Fgetws","Fwrite","Fputs","Fputws","Fseek","Ftell","TextRead","TextWrite","BinaryRead","BinaryWrite","BinaryReadWrite","ROUND_NEAR","ROUND_OFF","ROUND_UP","ROUND_DOWN","Main"]);
+
+  var elTitlebar = document.getElementById("titlebar");
+  var elStatePill = document.getElementById("statePill");
+  var elSelPreset = document.getElementById("selPreset");
+  var elBtnDelScript = document.getElementById("btnDelScript");
+  var elBtnAsm = document.getElementById("btnAssemble");
+  var elBtnRun = document.getElementById("btnRun");
+  var elBtnStop = document.getElementById("btnStop");
+  var elBtnStepBack = document.getElementById("btnStepBack");
+  var elUndoCnt = document.getElementById("undoCnt");
+  var elBtnStep = document.getElementById("btnStep");
+  var elBtnStepOver = document.getElementById("btnStepOver");
+  var elBtnStepOut = document.getElementById("btnStepOut");
+  var elBtnReset = document.getElementById("btnReset");
+  var elCode = document.getElementById("codeInput");
+  var elHighlight = document.getElementById("codeHighlight");
+  var elHoverTip = document.getElementById("hoverTip");
+  var elGutter = document.getElementById("gutter");
+  var elPcBar = document.getElementById("pcBar");
+  var elDisasmWrap = document.getElementById("disasmWrap");
+  var elEditorWrap = document.getElementById("editorWrap");
+  var elColLeft = document.getElementById("colLeft");
+  var elColRight = document.getElementById("colRight");
+  var elPaneCode = document.getElementById("paneCode");
+  var elPaneEditor = document.getElementById("paneEditor");
+  var elPaneDisasm = document.getElementById("paneDisasm");
+  var elPaneBottom = document.getElementById("paneBottom");
+  var elVSplitter = document.getElementById("vSplitter");
+  var elHSplitter = document.getElementById("hSplitter");
+  var elCodeSplitter = document.getElementById("codeSplitter");
+  var elEmptyWb = document.getElementById("emptyWorkbench");
+  var elTitleSub = document.getElementById("titleSub");
+  var elDisasmCount = document.getElementById("disasmCount");
+  var elDisasmBody = document.getElementById("disasmBody");
+  var elConsoleOut = document.getElementById("consoleOut");
+  var elConsoleSys = document.getElementById("consoleSys");
+  var elAsmErrList = document.getElementById("asmErrList");
+  var elStdinBox = document.getElementById("stdinBox");
+  var elArgsBox = document.getElementById("argsBox");
+  var elTraceBody = document.getElementById("traceBody");
+  var elGenRegBody = document.getElementById("genRegBody");
+  var elSpecRegGrid = document.getElementById("specRegGrid");
+  var elMemAddrInput = document.getElementById("memAddrInput");
+  var elMemDump = document.getElementById("memDump");
+  var elSymBody = document.getElementById("symBody");
+  var elIsaBody = document.getElementById("isaBody");
+  var elIsaSearch = document.getElementById("isaSearch");
+
+  var LINE_H = 20;
+
+  function hexToFloatStr(hex16) {
+    if (!hex16 || hex16.length !== 16) return "0";
+    var buf = new ArrayBuffer(8);
+    var dv = new DataView(buf);
+    var hi = parseInt(hex16.slice(0, 8), 16) >>> 0;
+    var lo = parseInt(hex16.slice(8, 16), 16) >>> 0;
+    dv.setUint32(0, hi, false);
+    dv.setUint32(4, lo, false);
+    var f = dv.getFloat64(0, false);
+    if (Number.isNaN(f)) return "NaN";
+    if (!Number.isFinite(f)) return f > 0 ? "+Inf" : "-Inf";
+    if (Object.is(f, -0)) return "-0.0";
+    return String(f);
+  }
+
+  function setBusy(b) {
+    state.busy = b;
+    elBtnRun.style.display = b ? "none" : "inline-flex";
+    elBtnStop.style.display = b ? "inline-flex" : "none";
+    elBtnAsm.disabled = b;
+    elBtnStepBack.disabled = b || state.undoDepth <= 0;
+    elBtnStep.disabled = b;
+    elBtnStepOver.disabled = b;
+    elBtnStepOut.disabled = b;
+    elBtnReset.disabled = b;
+    if (b) {
+      elStatePill.className = "state-pill running";
+      elStatePill.textContent = "RUNNING";
+    }
+  }
+
+  // ---- Pixel-exact MMIXAL Syntax Highlighter ----
+  function hlExprToken(tok) {
+    if (!tok) return "";
+    if (tok[0] === "$") return '<span class="hl-reg">' + esc(tok) + '</span>';
+    if (MM_SPECIALS.has(tok)) return '<span class="hl-reg">' + esc(tok) + '</span>';
+    if (tok[0] === "#" || /^[0-9]/.test(tok)) {
+      if (/^[0-9][FBfb]$/.test(tok)) return '<span class="hl-lbl">' + esc(tok) + '</span>';
+      return '<span class="hl-num">' + esc(tok) + '</span>';
+    }
+    if (MM_BUILTINS.has(tok)) return '<span class="hl-sym">' + esc(tok) + '</span>';
+    return esc(tok);
+  }
+
+  function highlightOperandField(s) {
+    var out = "";
+    var i = 0, n = s.length;
+    while (i < n) {
+      var c = s[i];
+      if (c === '"' || c === "'") {
+        var q = c;
+        var j = i + 1;
+        while (j < n && s[j] !== q) ++j;
+        if (j < n) ++j;
+        out += '<span class="hl-str">' + esc(s.slice(i, j)) + '</span>';
+        i = j;
+        continue;
+      }
+      if (c === "$" || c === "#" || /[A-Za-z0-9_]/.test(c)) {
+        var k = i + 1;
+        if (c === "#") {
+          while (k < n && /[0-9A-Fa-f]/.test(s[k])) ++k;
+        } else if (c === "$") {
+          while (k < n && /[0-9]/.test(s[k])) ++k;
+        } else if (/[0-9]/.test(c)) {
+          while (k < n && /[0-9A-Za-z.]/.test(s[k])) {
+            if ((s[k] === "e" || s[k] === "E") && k + 1 < n && (s[k + 1] === "+" || s[k + 1] === "-")) {
+              k += 2;
+              continue;
+            }
+            ++k;
+          }
+        } else {
+          while (k < n && /[A-Za-z0-9_:]/.test(s[k])) ++k;
+        }
+        out += hlExprToken(s.slice(i, k));
+        i = k;
+        continue;
+      }
+      out += esc(c);
+      ++i;
+    }
+    return out;
+  }
+
+  function highlightStmt(stmt) {
+    var m = /^(\s*)(.*)$/.exec(stmt);
+    var lead = m[1], rest = m[2];
+    if (!rest) return esc(lead);
+    if (rest[0] === "%" || rest[0] === "*") return esc(lead) + '<span class="hl-cmt">' + esc(rest) + '</span>';
+
+    var out = esc(lead);
+    var pos = 0;
+
+    function readWord() {
+      var st = pos;
+      while (pos < rest.length && rest[pos] !== " " && rest[pos] !== "\t") ++pos;
+      return rest.slice(st, pos);
+    }
+    function readWs() {
+      var st = pos;
+      while (pos < rest.length && (rest[pos] === " " || rest[pos] === "\t")) ++pos;
+      return rest.slice(st, pos);
+    }
+
+    var w1 = readWord();
+    var w1Clean = w1.endsWith(":") ? w1.slice(0, -1) : w1;
+    var w1Up = w1Clean.toUpperCase();
+    var isCol0Label = (lead.length === 0) && (w1.endsWith(":") || (!MM_DIRECTIVES.has(w1Up) && !state.opcodeSet.has(w1Up)));
+
+    var opWord = "";
+    if (isCol0Label) {
+      out += '<span class="hl-lbl">' + esc(w1) + '</span>';
+      out += esc(readWs());
+      if (pos >= rest.length) return out;
+      if (rest[pos] === "%") return out + '<span class="hl-cmt">' + esc(rest.slice(pos)) + '</span>';
+      opWord = readWord();
+    } else {
+      opWord = w1;
+    }
+
+    var opUp = opWord.toUpperCase();
+    if (MM_DIRECTIVES.has(opUp)) {
+      out += '<span class="hl-dir">' + esc(opWord) + '</span>';
+    } else if (state.opcodeSet.has(opUp)) {
+      out += '<span class="hl-op">' + esc(opWord) + '</span>';
+    } else {
+      out += esc(opWord);
+    }
+
+    out += esc(readWs());
+    if (pos >= rest.length) return out;
+    if (rest[pos] === "%") return out + '<span class="hl-cmt">' + esc(rest.slice(pos)) + '</span>';
+
+    // Operand field ends at unquoted whitespace (TAOCP trailing comment rule) or %
+    var opStart = pos;
+    var inQ = 0;
+    while (pos < rest.length) {
+      var ch = rest[pos];
+      if (inQ) {
+        if (ch === inQ) inQ = 0;
+        ++pos;
+      } else if (ch === '"' || ch === "'") {
+        inQ = ch;
+        ++pos;
+      } else if (ch === "%" || ch === " " || ch === "\t") {
+        break;
+      } else {
+        ++pos;
+      }
+    }
+    out += highlightOperandField(rest.slice(opStart, pos));
+    if (pos < rest.length) {
+      out += '<span class="hl-cmt">' + esc(rest.slice(pos)) + '</span>';
+    }
+    return out;
+  }
+
+  function highlightLine(line) {
+    if (!line) return "";
+    var trimmed = line.replace(/^\s+/, "");
+    if (trimmed[0] === "%" || trimmed[0] === "*" || trimmed[0] === ";") {
+      return '<span class="hl-cmt">' + esc(line) + '</span>';
+    }
+    // Split on unquoted ';' before any '%'
+    var out = "";
+    var segStart = 0;
+    var inQ = 0;
+    for (var i = 0; i < line.length; ++i) {
+      var ch = line[i];
+      if (inQ) {
+        if (ch === inQ) inQ = 0;
+      } else if (ch === '"' || ch === "'") {
+        inQ = ch;
+      } else if (ch === "%") {
+        out += highlightStmt(line.slice(segStart, i));
+        out += '<span class="hl-cmt">' + esc(line.slice(i)) + '</span>';
+        return out;
+      } else if (ch === ";") {
+        out += highlightStmt(line.slice(segStart, i)) + '<span class="hl-dir">;</span>';
+        segStart = i + 1;
+      }
+    }
+    out += highlightStmt(line.slice(segStart));
+    return out;
+  }
+
+  function renderHighlight() {
+    var lines = elCode.value.split("\n");
+    var html = "";
+    for (var i = 0; i < lines.length; ++i) {
+      if (i > 0) html += "\n";
+      html += highlightLine(lines[i]);
+    }
+    elHighlight.innerHTML = html + "\n";
+    elHighlight.scrollTop = elCode.scrollTop;
+    elHighlight.scrollLeft = elCode.scrollLeft;
+  }
+
+  var cachedCharW = 0;
+  function getMonoCharW() {
+    if (cachedCharW > 0) return cachedCharW;
+    var sp = document.createElement("span");
+    sp.style.cssText = "position:fixed;visibility:hidden;font-family:var(--mono);font-size:12.5px;white-space:pre;";
+    sp.textContent = "MMMMMMMMMM";
+    document.body.appendChild(sp);
+    cachedCharW = sp.getBoundingClientRect().width / 10;
+    document.body.removeChild(sp);
+    return cachedCharW || 7.5;
+  }
+
+  function lookupHoverToken(tok) {
+    if (!tok) return null;
+    var regs = (state.runtime && state.runtime.regs) ? state.runtime.regs : null;
+    if (/^\$[0-9]{1,3}$/.test(tok) && regs && regs.general) {
+      var idx = parseInt(tok.slice(1), 10);
+      if (idx >= 0 && idx < regs.general.length) {
+        var g = regs.general[idx];
+        var kindTxt = g.k === "L" ? "Local" : (g.k === "G" ? "Global" : "Marginal");
+        return {
+          head: "$" + idx + " (" + kindTxt + ")",
+          lines: ["Hex: #" + g.hex, "Dec: " + g.dec, "Flt: " + hexToFloatStr(g.hex)]
+        };
+      }
+    }
+    if (MM_SPECIALS.has(tok) && regs && regs.special) {
+      for (var s = 0; s < regs.special.length; ++s) {
+        if (regs.special[s].name === tok) {
+          return { head: tok + " (Special Register)", lines: ["Hex: #" + regs.special[s].hex] };
+        }
+      }
+    }
+    if (state.asm && state.asm.symbols) {
+      for (var i = 0; i < state.asm.symbols.length; ++i) {
+        var sym = state.asm.symbols[i];
+        if (sym.name === tok) {
+          if (sym.isReg) {
+            var rIdx = parseInt(sym.hex, 16);
+            var extra = [];
+            if (regs && regs.general && rIdx >= 0 && rIdx < regs.general.length) {
+              var rg = regs.general[rIdx];
+              extra.push("Live: #" + rg.hex + " (" + rg.dec + ")");
+            }
+            return { head: sym.name + " IS $" + rIdx + " (L" + sym.line + ")", lines: extra };
+          }
+          return { head: sym.name + " (Symbol, L" + sym.line + ")", lines: ["Addr/Val: #" + sym.hex] };
+        }
+      }
+    }
+    return null;
+  }
+
+  function hideHoverTip() {
+    elHoverTip.style.display = "none";
+  }
+
+  function updateCursorPos() {
+    var pos = elCode.selectionStart || 0;
+    var before = elCode.value.slice(0, pos);
+    var lines = before.split("\n");
+    document.getElementById("stCursor").textContent = "Ln " + lines.length + ", Col " + (lines[lines.length - 1].length + 1);
+  }
+
+  function fmtCountShort(n) {
+    if (n >= 1000000) return (n / 1000000).toFixed(1) + "M";
+    if (n >= 1000) return (n / 1000).toFixed(1) + "k";
+    return String(n);
+  }
+
+  function renderGutter() {
+    var lineCount = elCode.value.split("\n").length;
+    var pcLine = (state.runtime && !state.dirty) ? state.runtime.pcLine : -1;
+    elGutter.classList.toggle("prof-on", !!state.showProf);
+
+    var lineProf = null;
+    var maxLineHits = 0;
+    if (state.showProf && !state.dirty && state.runtime && state.runtime.profile && state.asm && state.asm.instrs) {
+      var addrToLine = {};
+      for (var k = 0; k < state.asm.instrs.length; ++k) {
+        addrToLine[state.asm.instrs[k].addr] = state.asm.instrs[k].line;
+      }
+      lineProf = {};
+      var prof = state.runtime.profile;
+      for (var p = 0; p < prof.length; ++p) {
+        var ln = addrToLine[prof[p].pc];
+        if (!ln) continue;
+        if (!lineProf[ln]) lineProf[ln] = { count: 0, mems: 0, oops: 0 };
+        lineProf[ln].count += prof[p].count || 0;
+        lineProf[ln].mems += prof[p].mems || 0;
+        lineProf[ln].oops += prof[p].oops || 0;
+        if (lineProf[ln].count > maxLineHits) maxLineHits = lineProf[ln].count;
+      }
+    }
+
+    var html = "";
+    var logMax = maxLineHits > 0 ? Math.log(1 + maxLineHits) : 1;
+    for (var i = 1; i <= lineCount; ++i) {
+      var isBp = state.bpLineSet.has(i);
+      var isPc = (i === pcLine);
+      var isErr = state.errLineSet.has(i);
+      var cls = "g-line" + (isPc ? " pc" : "") + (isErr ? " err" : "");
+      var mark = isPc ? '<span class="g-mark g-pc">&#9654;</span>'
+               : isBp ? '<span class="g-mark g-bp">&#9679;</span>'
+               : '<span class="g-mark"></span>';
+      var profHtml = "";
+      var rowStyle = "";
+      var rowTitle = "";
+      if (lineProf && lineProf[i] && lineProf[i].count > 0) {
+        var lp = lineProf[i];
+        var ratio = Math.min(1, Math.log(1 + lp.count) / logMax);
+        var alpha = (0.08 + 0.34 * ratio).toFixed(2);
+        if (!isPc && !isErr) rowStyle = ' style="background:rgba(251,146,60,' + alpha + ')"';
+        rowTitle = ' title="' + lp.count + ' hits | ' + lp.mems + ' mems | ' + lp.oops + ' oops"';
+        profHtml = '<span class="g-prof">' + fmtCountShort(lp.count) + '</span>';
+      }
+      html += '<div class="' + cls + '" data-gline="' + i + '"' + rowStyle + rowTitle + '>' + mark + profHtml + '<span>' + i + '</span></div>';
+    }
+    elGutter.innerHTML = html;
+    elGutter.scrollTop = elCode.scrollTop;
+
+    if (pcLine > 0 && pcLine <= lineCount) {
+      var topPx = 8 + (pcLine - 1) * LINE_H - elCode.scrollTop;
+      elPcBar.style.display = "block";
+      elPcBar.style.top = topPx + "px";
+    } else {
+      elPcBar.style.display = "none";
+    }
+  }
+
+  function scrollEditorToLine(line) {
+    if (line < 1) return;
+    if (!state.panes.editor) setPaneVisible("editor", true);
+    var targetTop = Math.max(0, (line - 4) * LINE_H);
+    elCode.scrollTop = targetTop;
+    elGutter.scrollTop = targetTop;
+    elHighlight.scrollTop = targetTop;
+    renderGutter();
+  }
+
+  function ensurePcVisible(pcLine) {
+    if (!pcLine || pcLine < 1 || state.dirty) return;
+    var lineTop = (pcLine - 1) * LINE_H;
+    var viewTop = elCode.scrollTop;
+    var viewH = elCode.clientHeight || 300;
+    if (lineTop < viewTop + 20 || lineTop > viewTop + viewH - 60) {
+      scrollEditorToLine(pcLine);
+    }
+    var pcRow = elDisasmBody.querySelector("tr.row-pc");
+    if (pcRow && typeof pcRow.scrollIntoView === "function") {
+      pcRow.scrollIntoView({ block: "nearest" });
+    }
+  }
+
+  function renderDisasm() {
+    var instrs = (state.asm && state.asm.instrs) ? state.asm.instrs : [];
+    var curPc = (state.runtime && state.runtime.regs) ? state.runtime.regs.pc : "";
+    var html = "";
+    for (var i = 0; i < instrs.length; ++i) {
+      var ins = instrs[i];
+      var isPc = (ins.addr === curPc);
+      var isBp = state.bpLineSet.has(ins.line);
+      html += '<tr class="' + (isPc ? "row-pc" : "") + '" data-dline="' + ins.line + '">' +
+        '<td class="c-bp">' + (isBp ? "&#9679;" : (isPc ? "&#9654;" : "")) + '</td>' +
+        '<td class="c-addr">#' + esc(ins.addr) + '</td>' +
+        '<td class="c-hex">' + esc(ins.tetra) + '</td>' +
+        '<td class="c-op">' + esc(ins.asm) + '</td>' +
+        '<td class="c-dim">L' + ins.line + '</td></tr>';
+    }
+    elDisasmBody.innerHTML = html;
+    if (elDisasmCount) elDisasmCount.textContent = instrs.length ? ("(" + instrs.length + ")") : "";
+  }
+
+  function renderRegisters() {
+    var rt = state.runtime;
+    if (!rt || !rt.regs) return;
+    var regs = rt.regs;
+    var rL = regs.rL || 0;
+    var rG = regs.rG || 255;
+
+    document.getElementById("rsInfo").textContent = "rL=" + rL + ", rG=" + rG + ", Depth=" + (regs.callDepth || 0);
+    document.getElementById("rsRO").textContent = "#" + regs.rO;
+    document.getElementById("rsLocalBar").style.width = ((rL / 256) * 100).toFixed(1) + "%";
+    document.getElementById("rsGlobBar").style.width = (((256 - rG) / 256) * 100).toFixed(1) + "%";
+
+    // Decode rA
+    var rA = regs.rA || 0;
+    var rmIdx = (rA >>> 16) & 3;
+    var rmNames = ["ROUND_NEAR", "ROUND_OFF", "ROUND_UP", "ROUND_DOWN"];
+    document.getElementById("raRound").textContent = rmNames[rmIdx] || "ROUND_NEAR";
+    var flagLetters = ["D", "V", "W", "I", "O", "U", "Z", "X"];
+    var flagBits = [0x80, 0x40, 0x20, 0x10, 0x08, 0x04, 0x02, 0x01];
+    var pillsHtml = "";
+    for (var b = 0; b < 8; ++b) {
+      var hit = (rA & flagBits[b]) !== 0;
+      var en = (rA & (flagBits[b] << 8)) !== 0;
+      var cls = "ra-bit" + (hit ? " hit" : "") + (en ? " en" : "");
+      pillsHtml += '<span class="' + cls + '">' + flagLetters[b] + '</span>';
+    }
+    document.getElementById("raPills").innerHTML = pillsHtml;
+
+    // Call Stack frames (PUSHJ / PUSHGO)
+    var csCard = document.getElementById("callStackCard");
+    var csList = document.getElementById("callStackList");
+    var csDepth = document.getElementById("cstackDepth");
+    var frames = rt.callStack || [];
+    if (csCard && csList) {
+      csCard.classList.toggle("show", frames.length > 0);
+      if (csDepth) csDepth.textContent = String(frames.length);
+      var symByAddr = {};
+      if (state.asm && state.asm.symbols) {
+        for (var sy = 0; sy < state.asm.symbols.length; ++sy) {
+          if (!state.asm.symbols[sy].isReg) symByAddr[state.asm.symbols[sy].hex] = state.asm.symbols[sy].name;
+        }
+      }
+      var csHtml = "";
+      for (var fi = 0; fi < frames.length; ++fi) {
+        var fr = frames[fi];
+        var tgt = fr.targetPc || "";
+        var ret = fr.returnPc || "";
+        var tgtName = symByAddr[tgt] ? (symByAddr[tgt] + " (#" + tgt.slice(-4) + ")") : ("#" + tgt);
+        csHtml += '<div class="cstack-row" data-csaddr="' + esc(ret) + '" title="Jump to return PC #' + esc(ret) + '">' +
+          '<span class="cstack-dep">#' + fr.depth + '</span>' +
+          '<span class="cstack-tgt">' + esc(tgtName) + '</span>' +
+          '<span class="c-dim">$' + fr.hole + '</span>' +
+          '<span class="cstack-ret">ret #' + esc(ret.slice(-6)) + '</span></div>';
+      }
+      csList.innerHTML = csHtml;
+    }
+
+    // General registers table
+    document.getElementById("thRegAlt").textContent = state.showFloat ? "IEEE-754 Double" : "Signed Dec";
+    var gen = regs.general || [];
+    var html = "";
+    for (var i = 0; i < gen.length; ++i) {
+      var g = gen[i];
+      if (state.regFilter === "active" && g.k === "M" && !g.chg) continue;
+      if (state.regFilter === "nonzero" && g.hex === "0000000000000000" && !g.chg) continue;
+      var altVal = state.showFloat ? hexToFloatStr(g.hex) : g.dec;
+      html += '<tr class="' + (g.chg ? "row-chg" : "") + '" data-reg="' + g.i + '" data-hex="' + esc(g.hex) + '" title="Double-click to edit $' + g.i + '">' +
+        '<td class="c-op">$' + g.i + '</td>' +
+        '<td><span class="badge-k ' + g.k + '">' + g.k + '</span></td>' +
+        '<td class="c-hex">#' + esc(g.hex) + '</td>' +
+        '<td class="c-alt">' + esc(altVal) + '</td></tr>';
+    }
+    elGenRegBody.innerHTML = html;
+
+    // Special registers grid
+    var spec = regs.special || [];
+    var sHtml = "";
+    for (var s = 0; s < spec.length; ++s) {
+      var sp = spec[s];
+      sHtml += '<div class="spec-cell' + (sp.chg ? " chg" : "") + '" data-spec="' + sp.i + '" data-sname="' + esc(sp.name) + '" data-hex="' + esc(sp.hex) + '" title="Double-click to edit ' + esc(sp.name) + '">' +
+        '<span class="sn">' + esc(sp.name) + '</span>' +
+        '<span class="sv">#' + esc(sp.hex) + '</span></div>';
+    }
+    elSpecRegGrid.innerHTML = sHtml;
+  }
+
+  function renderMemory(mem) {
+    if (!mem || !mem.rows) return;
+    var wrAddr = BigInt("0x" + (mem.lastWriteAddr || "0"));
+    var wrLen = BigInt(mem.lastWriteLen || 0);
+    var html = "";
+    for (var r = 0; r < mem.rows.length; ++r) {
+      var row = mem.rows[r];
+      var rowAddr = BigInt("0x" + row.addr);
+      var bytesHtml = "";
+      for (var c = 0; c < 16; ++c) {
+        var bh = row.bytes.slice(c * 2, c * 2 + 2);
+        var bAddr = rowAddr + BigInt(c);
+        var bHex = bAddr.toString(16).padStart(16, "0");
+        var isWr = (wrLen > 0n && bAddr >= wrAddr && bAddr < wrAddr + wrLen);
+        var cls = "mb" + (isWr ? " wr" : (bh === "00" ? " zero" : ""));
+        bytesHtml += '<span class="' + cls + '" data-maddr="' + bHex + '" data-bval="' + bh + '" title="Double-click to edit byte #' + bHex + '">' + bh + '</span>' + (c === 7 ? " " : "");
+      }
+      html += '<div class="mem-row"><span class="c-addr">#' + esc(row.addr) + '</span>' +
+        '<span class="mem-bytes">' + bytesHtml + '</span>' +
+        '<span class="mem-asc">' + esc(row.ascii) + '</span></div>';
+    }
+    elMemDump.innerHTML = html;
+  }
+
+  function renderWatchpoints() {
+    var wList = document.getElementById("watchList");
+    var btnClr = document.getElementById("btnClearWatches");
+    if (!wList) return;
+    var wps = (state.runtime && state.runtime.watchpoints) ? state.runtime.watchpoints : [];
+    var hitAddr = (state.runtime && state.runtime.breakReason === "watchpoint") ? state.runtime.watchHitAddr : "";
+    if (btnClr) btnClr.style.display = wps.length > 0 ? "inline-block" : "none";
+    var html = "";
+    for (var i = 0; i < wps.length; ++i) {
+      var wp = wps[i];
+      var isHit = (hitAddr && hitAddr === wp.addr);
+      html += '<span class="watch-pill' + (isHit ? " hit" : "") + '">' +
+        '#' + esc(wp.addr) + ' (' + wp.len + 'B)' +
+        '<button class="watch-x" data-rmwatch="' + esc(wp.addr) + '" title="Remove watchpoint">&#10005;</button></span>';
+    }
+    wList.innerHTML = html;
+  }
+
+  function renderSymbols() {
+    var syms = (state.asm && state.asm.symbols) ? state.asm.symbols : [];
+    var html = "";
+    for (var i = 0; i < syms.length; ++i) {
+      var sym = syms[i];
+      var kind = sym.isReg ? "REG ($" + parseInt(sym.hex, 16) + ")" : "ADDR/CONST";
+      html += '<tr data-symidx="' + i + '" style="cursor:pointer">' +
+        '<td class="c-op">' + esc(sym.name) + '</td>' +
+        '<td class="c-dim">' + esc(kind) + '</td>' +
+        '<td class="c-hex">#' + esc(sym.hex) + '</td>' +
+        '<td class="c-dim">L' + sym.line + '</td></tr>';
+    }
+    elSymBody.innerHTML = html;
+  }
+
+  function renderIsaRef() {
+    var q = (elIsaSearch.value || "").trim().toLowerCase();
+    var html = "";
+    for (var i = 0; i < state.isa.length; ++i) {
+      var it = state.isa[i];
+      if (q && it.op.toLowerCase().indexOf(q) < 0 && it.desc.toLowerCase().indexOf(q) < 0 && it.hex.toLowerCase().indexOf(q) < 0) {
+        continue;
+      }
+      var cost = (it.mems > 0 ? (it.mems + "\u03bc+") : "") + it.oops + "\u03c5";
+      html += '<tr><td class="c-op"><b>' + esc(it.op) + '</b></td>' +
+        '<td class="c-hex">' + esc(it.hex) + '</td>' +
+        '<td class="c-dim">' + esc(cost) + '</td>' +
+        '<td>' + esc(it.desc) + '</td></tr>';
+    }
+    elIsaBody.innerHTML = html;
+  }
+
+  function renderTrace() {
+    var trace = (state.runtime && state.runtime.trace) ? state.runtime.trace : [];
+    var html = "";
+    for (var i = trace.length - 1; i >= 0; --i) {
+      var tr = trace[i];
+      var dst = (tr.dest >= 0) ? ("$" + tr.dest + " = #" + tr.val) : "";
+      html += '<tr><td class="c-dim">#' + tr.step + '</td>' +
+        '<td class="c-addr">#' + esc(tr.pc) + '</td>' +
+        '<td class="c-hex">' + esc(tr.tetra) + '</td>' +
+        '<td class="c-op">' + esc(tr.asm) + '</td>' +
+        '<td class="c-hex">' + esc(dst) + '</td></tr>';
+    }
+    elTraceBody.innerHTML = html;
+  }
+
+  function renderConsole() {
+    var errs = (state.asm && state.asm.errors) ? state.asm.errors : [];
+    var errHtml = "";
+    state.errLineSet.clear();
+    for (var i = 0; i < errs.length; ++i) {
+      state.errLineSet.add(errs[i].line);
+      errHtml += '<div class="console-err" data-eline="' + errs[i].line + '">Line ' + errs[i].line + ': ' + esc(errs[i].msg) + '</div>';
+    }
+    elAsmErrList.innerHTML = errHtml;
+
+    var rt = state.runtime;
+    if (!rt) return;
+    var outTxt = rt.stdout || "";
+    if (rt.stderr) outTxt += (outTxt ? "\n" : "") + "[StdErr] " + rt.stderr;
+    elConsoleOut.textContent = outTxt;
+
+    var sysMsg = "";
+    if (rt.state === "halted") {
+      sysMsg = "[Halted] Exit code = " + rt.exitCode + " | " + rt.steps + " steps, " + rt.mems + " mems, " + rt.oops + " oops";
+    } else if (rt.state === "breakpoint") {
+      if (rt.breakReason === "watchpoint") {
+        sysMsg = "[Watchpoint] Write hit @ #" + (rt.watchHitAddr || "") + " at PC = #" + (rt.regs ? rt.regs.pc : "") + " (Line " + rt.pcLine + ")";
+      } else {
+        sysMsg = "[Breakpoint] Stopped at PC = #" + (rt.regs ? rt.regs.pc : "") + " (Line " + rt.pcLine + ")";
+      }
+    } else if (rt.state === "error") {
+      sysMsg = "[Runtime Error] " + (rt.error || "Unknown error");
+    } else if (state.asm && state.asm.ok) {
+      sysMsg = "[Assembled] " + (state.asm.instrs ? state.asm.instrs.length : 0) + " instructions, entry = #" + state.asm.entry + ", rG = " + state.asm.rG;
+    }
+    elConsoleSys.textContent = sysMsg;
+  }
+
+  function applyRuntime(rt) {
+    if (!rt) return;
+    state.runtime = rt;
+    state.bpLineSet.clear();
+    if (rt.bpLines) {
+      for (var i = 0; i < rt.bpLines.length; ++i) state.bpLineSet.add(rt.bpLines[i]);
+    }
+    var st = rt.state || "ready";
+    elStatePill.className = "state-pill " + st;
+    elStatePill.textContent = (st === "breakpoint" && rt.breakReason === "watchpoint") ? "WATCHPOINT" : st.toUpperCase();
+
+    document.getElementById("stPc").textContent = "#" + (rt.regs ? rt.regs.pc : "0000000000000100");
+    document.getElementById("stSteps").textContent = String(rt.steps || 0);
+    document.getElementById("stMems").textContent = String(rt.mems || 0);
+    document.getElementById("stOops").textContent = String(rt.oops || 0);
+    document.getElementById("stLg").textContent = (rt.regs ? (rt.regs.rL + " / " + rt.regs.rG) : "0 / 255");
+    document.getElementById("stBps").textContent = state.bpLineSet.size + " BPs";
+
+    state.undoDepth = (typeof rt.undoDepth === "number") ? rt.undoDepth : ((rt.regs && rt.regs.undoDepth) ? rt.regs.undoDepth : 0);
+    elUndoCnt.textContent = String(state.undoDepth);
+    elBtnStepBack.disabled = state.busy || state.undoDepth <= 0;
+
+    renderGutter();
+    renderDisasm();
+    renderRegisters();
+    renderWatchpoints();
+    if (rt.mem) renderMemory(rt.mem);
+    renderTrace();
+    renderConsole();
+
+    if (rt.pcLine > 0 && rt.pcLine !== state.lastPcLine) {
+      state.lastPcLine = rt.pcLine;
+      ensurePcVisible(rt.pcLine);
+    }
+  }
+
+  function updateDelScriptBtn() {
+    var v = elSelPreset.value || "";
+    elBtnDelScript.style.display = (v.indexOf("script:") === 0) ? "inline-flex" : "none";
+    if (elTitleSub) {
+      var selOpt = elSelPreset.options[elSelPreset.selectedIndex];
+      elTitleSub.textContent = selOpt ? selOpt.textContent : "TAOCP MMIX 64-bit IDE & Debugger";
+    }
+    var pill = document.getElementById("diffPill");
+    if (!pill) return;
+    pill.className = "diff-pill";
+    pill.textContent = "";
+    if (v.indexOf("preset:") === 0) {
+      var idx = parseInt(v.slice(7), 10);
+      var p = state.presets[idx];
+      if (p && p.difficulty) {
+        var m = p.difficulty.match(/(\d+)/);
+        var num = m ? parseInt(m[1], 10) : 20;
+        var tier = num < 20 ? "easy" : (num < 25 ? "med" : (num < 30 ? "chal" : (num < 40 ? "hard" : "proj")));
+        pill.className = "diff-pill show " + tier;
+        pill.textContent = p.difficulty;
+        pill.title = "TAOCP Knuth Difficulty Rating: " + p.difficulty;
+      }
+    }
+  }
+
+  function renderPresetDropdown() {
+    var prevVal = elSelPreset.value;
+    var isEn = (window.I18N && window.I18N.eff === "en");
+    var groups = [];
+    var groupMap = {};
+    for (var i = 0; i < state.presets.length; ++i) {
+      var p = state.presets[i];
+      var cat = p.category || "TAOCP Presets";
+      if (!groupMap[cat]) {
+        groupMap[cat] = [];
+        groups.push(cat);
+      }
+      groupMap[cat].push(p);
+    }
+    var html = "";
+    for (var g = 0; g < groups.length; ++g) {
+      var gName = groups[g];
+      var items = groupMap[gName];
+      html += '<optgroup label="' + esc(gName) + '">';
+      for (var k = 0; k < items.length; ++k) {
+        var it = items[k];
+        var lbl = (isEn ? it.titleEn : it.title);
+        if (it.difficulty) lbl = it.difficulty + " " + lbl;
+        html += '<option value="preset:' + it.idx + '">' + esc(lbl) + '</option>';
+      }
+      html += '</optgroup>';
+    }
+    if (state.scripts && state.scripts.length > 0) {
+      html += '<optgroup label="My Saved Scripts">';
+      for (var j = 0; j < state.scripts.length; ++j) {
+        var s = state.scripts[j];
+        html += '<option value="script:' + esc(s.id) + '">' + esc(s.title) + '</option>';
+      }
+      html += '</optgroup>';
+    }
+    elSelPreset.innerHTML = html;
+    if (prevVal && elSelPreset.querySelector('option[value="' + prevVal.replace(/"/g, "") + '"]')) {
+      elSelPreset.value = prevVal;
+    }
+    updateDelScriptBtn();
+  }
+
+  function applyFullState(st, replaceEditor) {
+    if (!st) return;
+    if (st.presets) state.presets = st.presets;
+    if (st.scripts) state.scripts = st.scripts;
+    if (st.isa && st.isa.length > 0) {
+      state.isa = st.isa;
+      for (var k = 0; k < st.isa.length; ++k) state.opcodeSet.add(st.isa[k].op.toUpperCase());
+    }
+    if (st.asm) state.asm = st.asm;
+    if (replaceEditor && typeof st.source === "string") {
+      elCode.value = st.source;
+      state.dirty = false;
+      state.lastPcLine = -1;
+    }
+    if (replaceEditor && typeof st.stdin === "string") {
+      elStdinBox.value = st.stdin;
+    }
+    if (replaceEditor && typeof st.args === "string") {
+      elArgsBox.value = st.args;
+    }
+    renderHighlight();
+    renderPresetDropdown();
+    renderSymbols();
+    renderIsaRef();
+    applyRuntime(st.runtime);
+  }
+
+  async function doAssemble(keepBp) {
+    if (state.busy) return false;
+    try {
+      var raw = await rpc("mm.assemble", {
+        code: elCode.value,
+        stdin: elStdinBox.value,
+        args: elArgsBox.value,
+        keepBreakpoints: keepBp !== false,
+        memBase: state.memBase,
+        memLen: state.memLen
+      });
+      state.dirty = false;
+      state.lastPcLine = -1;
+      var st = parseResp(raw);
+      applyFullState(st, false);
+      if (st.asm && !st.asm.ok) {
+        if (typeof toast === "function") toast("Assembly failed (" + st.asm.errors.length + " errors)");
+        return false;
+      }
+      return true;
+    } catch (e) {
+      if (typeof toast === "function") toast(String(e));
+      return false;
+    }
+  }
+
+  async function doRun() {
+    if (state.busy) return;
+    if (state.dirty || !state.asm.ok) {
+      var ok = await doAssemble(true);
+      if (!ok) return;
+    } else if (state.runtime && (state.runtime.state === "halted" || state.runtime.state === "error")) {
+      await doReset();
+    }
+    setBusy(true);
+    try {
+      var raw = await rpc("mm.run", { maxSteps: 5000000, memBase: state.memBase, memLen: state.memLen });
+      setBusy(false);
+      applyRuntime(parseResp(raw));
+    } catch (e) {
+      setBusy(false);
+      var msg = (e && e.message) ? e.message : String(e);
+      if (typeof toast === "function") toast(msg);
+      rpc("mm.state", { memBase: state.memBase, memLen: state.memLen }).then(function(r) {
+        applyFullState(parseResp(r), false);
+      }).catch(function(){});
+    }
+  }
+
+  async function doStep(kind) {
+    if (state.busy) return;
+    if (state.dirty || !state.asm.ok) {
+      var ok = await doAssemble(true);
+      if (!ok) return;
+    }
+    if (kind === "step") {
+      try {
+        var raw = await rpc("mm.step", { memBase: state.memBase, memLen: state.memLen });
+        applyRuntime(parseResp(raw));
+      } catch (e) {
+        if (typeof toast === "function") toast(String(e));
+      }
+      return;
+    }
+    setBusy(true);
+    try {
+      var raw2 = await rpc(kind === "over" ? "mm.stepOver" : "mm.stepOut", {
+        maxSteps: 2000000, memBase: state.memBase, memLen: state.memLen
+      });
+      setBusy(false);
+      applyRuntime(parseResp(raw2));
+    } catch (e) {
+      setBusy(false);
+      if (typeof toast === "function") toast(String(e));
+    }
+  }
+
+  async function doStepBack() {
+    if (state.busy || state.undoDepth <= 0) return;
+    try {
+      var raw = await rpc("mm.stepBack", { memBase: state.memBase, memLen: state.memLen });
+      applyRuntime(parseResp(raw));
+    } catch (e) {
+      if (typeof toast === "function") toast(String(e));
+    }
+  }
+
+  async function doReset() {
+    if (state.busy) return;
+    try {
+      state.lastPcLine = -1;
+      var raw = await rpc("mm.reset", { stdin: elStdinBox.value, args: elArgsBox.value, memBase: state.memBase, memLen: state.memLen });
+      applyRuntime(parseResp(raw));
+    } catch (e) {}
+  }
+
+  async function refreshMemory(hexAddr) {
+    if (hexAddr) {
+      state.memBase = hexAddr;
+      elMemAddrInput.value = hexAddr;
+    }
+    try {
+      var raw = await rpc("mm.memDump", { memBase: state.memBase, memLen: state.memLen });
+      renderMemory(parseResp(raw));
+    } catch (e) {}
+  }
+
+  // ---- Event Listeners (100% delegated, zero inline handlers) ----
+  elBtnAsm.addEventListener("click", function() { doAssemble(true); });
+  elBtnRun.addEventListener("click", function() { doRun(); });
+  elBtnStop.addEventListener("click", function() { rpc("mm.stop", {}).catch(function(){}); });
+  elBtnStepBack.addEventListener("click", function() { doStepBack(); });
+  elBtnStep.addEventListener("click", function() { doStep("step"); });
+  elBtnStepOver.addEventListener("click", function() { doStep("over"); });
+  elBtnStepOut.addEventListener("click", function() { doStep("out"); });
+  elBtnReset.addEventListener("click", function() { doReset(); });
+
+  elSelPreset.addEventListener("change", async function() {
+    var v = elSelPreset.value || "";
+    updateDelScriptBtn();
+    if (v.indexOf("preset:") === 0) {
+      var idx = parseInt(v.slice(7), 10);
+      try {
+        var raw = await rpc("mm.loadPreset", { idx: idx });
+        applyFullState(parseResp(raw), true);
+        elSelPreset.value = v;
+        updateDelScriptBtn();
+      } catch (e) {}
+    } else if (v.indexOf("script:") === 0) {
+      var sid = v.slice(7);
+      for (var i = 0; i < state.scripts.length; ++i) {
+        if (state.scripts[i].id === sid) {
+          elCode.value = state.scripts[i].code;
+          state.dirty = true;
+          renderHighlight();
+          await doAssemble(false);
+          elSelPreset.value = v;
+          updateDelScriptBtn();
+          break;
+        }
+      }
+    }
+  });
+
+  elBtnDelScript.addEventListener("click", async function() {
+    var v = elSelPreset.value || "";
+    if (v.indexOf("script:") !== 0) return;
+    var sid = v.slice(7);
+    try {
+      var raw = await rpc("mm.removeScript", { id: sid });
+      applyFullState(parseResp(raw), false);
+      elSelPreset.value = "preset:0";
+      updateDelScriptBtn();
+      var pRaw = await rpc("mm.loadPreset", { idx: 0 });
+      applyFullState(parseResp(pRaw), true);
+      if (typeof toast === "function") toast("Deleted script");
+    } catch (e) {
+      if (typeof toast === "function") toast(String(e));
+    }
+  });
+
+  elCode.addEventListener("input", function() {
+    state.dirty = true;
+    renderHighlight();
+    renderGutter();
+    updateCursorPos();
+    hideHoverTip();
+  });
+  elCode.addEventListener("scroll", function() {
+    elGutter.scrollTop = elCode.scrollTop;
+    elHighlight.scrollTop = elCode.scrollTop;
+    elHighlight.scrollLeft = elCode.scrollLeft;
+    renderGutter();
+    hideHoverTip();
+  });
+  elCode.addEventListener("keyup", updateCursorPos);
+  elCode.addEventListener("click", updateCursorPos);
+  elCode.addEventListener("mouseleave", hideHoverTip);
+  elCode.addEventListener("mousemove", function(e) {
+    if (state.busy) { hideHoverTip(); return; }
+    var rect = elCode.getBoundingClientRect();
+    var y = e.clientY - rect.top + elCode.scrollTop - 8;
+    var x = e.clientX - rect.left + elCode.scrollLeft - 10;
+    if (y < 0 || x < 0) { hideHoverTip(); return; }
+    var lineIdx = Math.floor(y / LINE_H);
+    var lines = elCode.value.split("\n");
+    if (lineIdx < 0 || lineIdx >= lines.length) { hideHoverTip(); return; }
+    var line = lines[lineIdx];
+    var visCol = Math.floor(x / getMonoCharW());
+    var curVis = 0, charIdx = -1;
+    for (var i = 0; i < line.length; ++i) {
+      var stepW = (line[i] === "\t") ? (8 - (curVis % 8)) : 1;
+      if (visCol >= curVis && visCol < curVis + stepW) { charIdx = i; break; }
+      curVis += stepW;
+    }
+    if (charIdx < 0) { hideHoverTip(); return; }
+    var isTokChar = function(ch) { return /[$A-Za-z0-9_]/.test(ch); };
+    if (!isTokChar(line[charIdx])) { hideHoverTip(); return; }
+    var st = charIdx, ed = charIdx;
+    while (st > 0 && isTokChar(line[st - 1])) --st;
+    while (ed + 1 < line.length && isTokChar(line[ed + 1])) ++ed;
+    var tok = line.slice(st, ed + 1);
+    var info = lookupHoverToken(tok);
+    if (!info) { hideHoverTip(); return; }
+    var html = '<div class="ht-head">' + esc(info.head) + '</div>';
+    for (var k = 0; k < info.lines.length; ++k) {
+      html += '<div class="ht-val">' + esc(info.lines[k]) + '</div>';
+    }
+    elHoverTip.innerHTML = html;
+    elHoverTip.style.display = "block";
+    var tx = Math.min(window.innerWidth - 280, e.clientX + 14);
+    var ty = Math.min(window.innerHeight - 90, e.clientY + 16);
+    elHoverTip.style.left = tx + "px";
+    elHoverTip.style.top = ty + "px";
+  });
+  elCode.addEventListener("keydown", function(e) {
+    hideHoverTip();
+    if (e.key === "Tab") {
+      e.preventDefault();
+      var s = elCode.selectionStart;
+      var end = elCode.selectionEnd;
+      elCode.value = elCode.value.substring(0, s) + "        " + elCode.value.substring(end);
+      elCode.selectionStart = elCode.selectionEnd = s + 8;
+      state.dirty = true;
+      renderHighlight();
+      renderGutter();
+    }
+  });
+
+  // Gutter click -> toggle breakpoint
+  elGutter.addEventListener("click", async function(e) {
+    var row = e.target.closest("[data-gline]");
+    if (!row) return;
+    var ln = parseInt(row.getAttribute("data-gline"), 10);
+    if (state.dirty) await doAssemble(true);
+    try {
+      var raw = await rpc("mm.toggleBp", { line: ln });
+      var r = parseResp(raw);
+      if (r && r.runtime) applyRuntime(r.runtime);
+    } catch (err) {}
+  });
+
+  // Disasm click -> jump editor line
+  elDisasmBody.addEventListener("click", function(e) {
+    var tr = e.target.closest("tr[data-dline]");
+    if (!tr) return;
+    var ln = parseInt(tr.getAttribute("data-dline"), 10);
+    scrollEditorToLine(ln);
+  });
+
+  // Error click -> jump editor line
+  elAsmErrList.addEventListener("click", function(e) {
+    var div = e.target.closest("[data-eline]");
+    if (!div) return;
+    var ln = parseInt(div.getAttribute("data-eline"), 10);
+    scrollEditorToLine(ln);
+  });
+
+  document.getElementById("btnClearBps").addEventListener("click", async function() {
+    try {
+      var raw = await rpc("mm.clearBps", {});
+      applyRuntime(parseResp(raw));
+    } catch (e) {}
+  });
+
+  document.getElementById("btnProf").addEventListener("click", function() {
+    state.showProf = !state.showProf;
+    this.classList.toggle("active", state.showProf);
+    renderGutter();
+  });
+
+  document.getElementById("callStackList").addEventListener("click", function(e) {
+    var row = e.target.closest("[data-csaddr]");
+    if (!row || !state.asm || !state.asm.instrs) return;
+    var addr = row.getAttribute("data-csaddr");
+    for (var i = 0; i < state.asm.instrs.length; ++i) {
+      if (state.asm.instrs[i].addr === addr) {
+        scrollEditorToLine(state.asm.instrs[i].line);
+        break;
+      }
+    }
+  });
+
+  document.getElementById("btnAddWatch").addEventListener("click", async function() {
+    if (state.busy) return;
+    var addr = (elMemAddrInput.value || "").trim();
+    if (!addr) return;
+    try {
+      var raw = await rpc("mm.addWatch", { addr: "#" + addr.replace(/^(#|0x)/i, ""), len: 8 });
+      applyRuntime(parseResp(raw));
+      if (typeof toast === "function") toast("Added 8B write watchpoint @ #" + addr);
+    } catch (e) {
+      if (typeof toast === "function") toast(String(e));
+    }
+  });
+  document.getElementById("btnClearWatches").addEventListener("click", async function() {
+    if (state.busy) return;
+    try {
+      var raw = await rpc("mm.clearWatches", {});
+      applyRuntime(parseResp(raw));
+    } catch (e) {}
+  });
+  document.getElementById("watchList").addEventListener("click", async function(e) {
+    var btn = e.target.closest("[data-rmwatch]");
+    if (!btn || state.busy) return;
+    try {
+      var raw = await rpc("mm.removeWatch", { addr: "#" + btn.getAttribute("data-rmwatch") });
+      applyRuntime(parseResp(raw));
+    } catch (err) {}
+  });
+
+  // ---- 256-Program Command Palette (Ctrl+K) ----
+  var elPalModal = document.getElementById("paletteModal");
+  var elPalSearch = document.getElementById("palSearch");
+  var elPalList = document.getElementById("palList");
+  var elPalCount = document.getElementById("palCount");
+
+  function presetDiffTier(diffStr) {
+    if (!diffStr) return "example";
+    var m = diffStr.match(/(\d+)/);
+    var num = m ? parseInt(m[1], 10) : 20;
+    return num < 20 ? "easy" : (num < 25 ? "med" : (num < 30 ? "chal" : (num < 40 ? "hard" : "proj")));
+  }
+
+  function presetMatchesVol(p, vol) {
+    if (vol === "all") return true;
+    var isEx = !!(p.difficulty && p.difficulty.length > 0);
+    if (vol === "examples") return !isEx;
+    if (vol === "exercises") return isEx;
+    var cat = (p.category || "").toLowerCase();
+    var ttl = (p.titleEn || "").toLowerCase();
+    if (vol === "v1") return cat.indexOf("vol 1") >= 0 || cat.indexOf("vol. 1") >= 0 || ttl.indexOf("1.") === 0 || ttl.indexOf("ex 1.") === 0 || ttl.indexOf("ex 2.") === 0 || ttl.indexOf("2.") === 0;
+    if (vol === "v2") return cat.indexOf("vol 2") >= 0 || cat.indexOf("vol. 2") >= 0 || ttl.indexOf("3.") === 0 || ttl.indexOf("4.") === 0 || ttl.indexOf("ex 3.") === 0 || ttl.indexOf("ex 4.") === 0;
+    if (vol === "v3") return cat.indexOf("vol 3") >= 0 || cat.indexOf("vol. 3") >= 0 || ttl.indexOf("5.") === 0 || ttl.indexOf("6.") === 0 || ttl.indexOf("ex 5.") === 0 || ttl.indexOf("ex 6.") === 0;
+    if (vol === "v4") return cat.indexOf("vol 4") >= 0 || cat.indexOf("vol. 4") >= 0 || ttl.indexOf("7.") === 0 || ttl.indexOf("ex 7.") === 0;
+    return true;
+  }
+
+  function renderPalette() {
+    var q = (elPalSearch.value || "").trim().toLowerCase();
+    var terms = q ? q.split(/\s+/) : [];
+    var isEn = (window.I18N && window.I18N.eff === "en");
+    var matches = [];
+    for (var i = 0; i < state.presets.length; ++i) {
+      var p = state.presets[i];
+      if (!presetMatchesVol(p, state.palVol)) continue;
+      if (state.palDiff !== "all") {
+        if (!p.difficulty || presetDiffTier(p.difficulty) !== state.palDiff) continue;
+      }
+      if (terms.length > 0) {
+        var hay = (p.id + " " + p.title + " " + p.titleEn + " " + p.category + " " + (p.difficulty || "") + " #" + p.idx).toLowerCase();
+        var ok = true;
+        for (var t = 0; t < terms.length; ++t) {
+          if (hay.indexOf(terms[t]) < 0) { ok = false; break; }
+        }
+        if (!ok) continue;
+      }
+      matches.push(p);
+    }
+    state.palMatches = matches;
+    if (state.palSel >= matches.length) state.palSel = Math.max(0, matches.length - 1);
+    elPalCount.textContent = matches.length + " / " + state.presets.length + " programs";
+    var html = "";
+    for (var k = 0; k < matches.length; ++k) {
+      var it = matches[k];
+      var tier = presetDiffTier(it.difficulty);
+      var badge = it.difficulty
+        ? '<span class="diff-pill show ' + tier + '">' + esc(it.difficulty) + '</span>'
+        : '<span class="diff-pill show med">EX</span>';
+      var title = isEn ? it.titleEn : it.title;
+      var sub = (isEn ? it.title : it.titleEn) + " · " + it.category;
+      html += '<div class="pal-item' + (k === state.palSel ? " sel" : "") + '" data-pidx="' + it.idx + '" data-pk="' + k + '">' +
+        '<span class="pal-idx">#' + it.idx + '</span>' + badge +
+        '<div class="pal-main"><div class="pal-title">' + esc(title) + '</div>' +
+        '<div class="pal-sub">' + esc(sub) + '</div></div></div>';
+    }
+    elPalList.innerHTML = html || '<div class="console-sys" style="padding:18px;text-align:center">No matching TAOCP programs</div>';
+    var selEl = elPalList.querySelector(".pal-item.sel");
+    if (selEl && typeof selEl.scrollIntoView === "function") selEl.scrollIntoView({ block: "nearest" });
+  }
+
+  function openPalette() {
+    elPalModal.classList.add("open");
+    state.palSel = 0;
+    renderPalette();
+    elPalSearch.focus();
+    elPalSearch.select();
+  }
+
+  async function selectPalettePreset(idx) {
+    elPalModal.classList.remove("open");
+    try {
+      var raw = await rpc("mm.loadPreset", { idx: idx });
+      applyFullState(parseResp(raw), true);
+      elSelPreset.value = "preset:" + idx;
+      updateDelScriptBtn();
+    } catch (e) {}
+  }
+
+  document.getElementById("btnPalette").addEventListener("click", openPalette);
+  elPalModal.addEventListener("click", function(e) {
+    if (e.target === elPalModal) elPalModal.classList.remove("open");
+  });
+  elPalSearch.addEventListener("input", function() {
+    state.palSel = 0;
+    renderPalette();
+  });
+  elPalSearch.addEventListener("keydown", function(e) {
+    if (e.key === "Escape") { e.preventDefault(); elPalModal.classList.remove("open"); }
+    else if (e.key === "ArrowDown") {
+      e.preventDefault();
+      if (state.palSel + 1 < state.palMatches.length) { state.palSel++; renderPalette(); }
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      if (state.palSel > 0) { state.palSel--; renderPalette(); }
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      if (state.palMatches[state.palSel]) selectPalettePreset(state.palMatches[state.palSel].idx);
+    }
+  });
+  document.getElementById("palVolBar").addEventListener("click", function(e) {
+    var btn = e.target.closest("[data-pvol]");
+    if (!btn) return;
+    state.palVol = btn.getAttribute("data-pvol");
+    document.querySelectorAll("#palVolBar .pal-chip").forEach(function(b) { b.classList.toggle("active", b === btn); });
+    state.palSel = 0;
+    renderPalette();
+  });
+  document.getElementById("palDiffBar").addEventListener("click", function(e) {
+    var btn = e.target.closest("[data-pdiff]");
+    if (!btn) return;
+    state.palDiff = btn.getAttribute("data-pdiff");
+    document.querySelectorAll("#palDiffBar .pal-chip").forEach(function(b) { b.classList.toggle("active", b === btn); });
+    state.palSel = 0;
+    renderPalette();
+  });
+  elPalList.addEventListener("click", function(e) {
+    var item = e.target.closest("[data-pidx]");
+    if (!item) return;
+    selectPalettePreset(parseInt(item.getAttribute("data-pidx"), 10));
+  });
+
+  // ---- Independent Sub-Pane Show / Hide Layout Engine ----
+  function savePanePrefs() {
+    try { localStorage.setItem("mmix.panes.v1", JSON.stringify(state.panes)); } catch (e) {}
+  }
+
+  function loadPanePrefs() {
+    try {
+      var raw = localStorage.getItem("mmix.panes.v1");
+      if (!raw) return;
+      var parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object") {
+        ["editor", "disasm", "bottom", "inspector"].forEach(function(k) {
+          if (typeof parsed[k] === "boolean") state.panes[k] = parsed[k];
+        });
+      }
+    } catch (e) {}
+  }
+
+  function applyPaneLayout() {
+    var p = state.panes;
+    var hasCode = p.editor || p.disasm;
+    var hasLeft = hasCode || p.bottom;
+    var hasRight = p.inspector;
+    var anyVis = hasLeft || hasRight;
+
+    elEmptyWb.classList.toggle("show", !anyVis);
+
+    elColLeft.style.display = hasLeft ? "flex" : "none";
+    if (hasLeft) {
+      if (hasRight) {
+        elColLeft.style.flex = "none";
+        elColLeft.style.width = state.layout.leftPct + "%";
+      } else {
+        elColLeft.style.flex = "1";
+        elColLeft.style.width = "";
+      }
+    }
+    elVSplitter.style.display = (hasLeft && hasRight) ? "block" : "none";
+    elColRight.style.display = hasRight ? "flex" : "none";
+
+    elPaneCode.style.display = hasCode ? "flex" : "none";
+    if (hasCode) {
+      if (p.bottom) {
+        elPaneCode.style.flex = "none";
+        elPaneCode.style.height = state.layout.codePct + "%";
+      } else {
+        elPaneCode.style.flex = "1";
+        elPaneCode.style.height = "";
+      }
+    }
+    elHSplitter.style.display = (hasCode && p.bottom) ? "block" : "none";
+    elPaneBottom.style.display = p.bottom ? "flex" : "none";
+
+    elPaneEditor.style.display = p.editor ? "flex" : "none";
+    if (p.editor) {
+      if (p.disasm) {
+        elPaneEditor.style.flex = "none";
+        elPaneEditor.style.width = state.layout.editorPct + "%";
+      } else {
+        elPaneEditor.style.flex = "1";
+        elPaneEditor.style.width = "";
+      }
+    }
+    elCodeSplitter.style.display = (p.editor && p.disasm) ? "block" : "none";
+    elPaneDisasm.style.display = p.disasm ? "flex" : "none";
+    if (p.disasm) {
+      elPaneDisasm.style.flex = "1";
+      elPaneDisasm.style.width = "";
+    }
+
+    document.querySelectorAll("#paneToggles [data-togglepane]").forEach(function(btn) {
+      var key = btn.getAttribute("data-togglepane");
+      var on = !!p[key];
+      btn.classList.toggle("active", on);
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+    document.querySelectorAll("#menubar [data-mchk]").forEach(function(sp) {
+      var key = sp.getAttribute("data-mchk");
+      sp.textContent = p[key] ? "\u2713" : "";
+    });
+  }
+
+  function setPaneVisible(key, vis) {
+    if (!(key in state.panes)) return;
+    state.panes[key] = !!vis;
+    applyPaneLayout();
+    savePanePrefs();
+  }
+
+  document.getElementById("paneToggles").addEventListener("click", function(e) {
+    var btn = e.target.closest("[data-togglepane]");
+    if (!btn) return;
+    var key = btn.getAttribute("data-togglepane");
+    setPaneVisible(key, !state.panes[key]);
+  });
+
+  document.getElementById("workbench").addEventListener("click", function(e) {
+    var hideBtn = e.target.closest("[data-hidepane]");
+    if (hideBtn) {
+      setPaneVisible(hideBtn.getAttribute("data-hidepane"), false);
+      return;
+    }
+    var showBtn = e.target.closest("[data-showpane]");
+    if (showBtn) {
+      setPaneVisible(showBtn.getAttribute("data-showpane"), true);
+      return;
+    }
+  });
+
+  document.getElementById("btnRestoreLayout").addEventListener("click", function() {
+    state.panes = { editor: true, disasm: false, bottom: true, inspector: true };
+    state.layout = { leftPct: 56, codePct: 67, editorPct: 55 };
+    applyPaneLayout();
+    savePanePrefs();
+  });
+
+  // Bottom tabs
+  document.getElementById("bottomTabs").addEventListener("click", function(e) {
+    var btn = e.target.closest("[data-btab]");
+    if (!btn) return;
+    var tab = btn.getAttribute("data-btab");
+    document.querySelectorAll("#bottomTabs .tab-btn").forEach(function(b) {
+      b.classList.toggle("active", b === btn);
+    });
+    document.getElementById("panelConsole").classList.toggle("active", tab === "console");
+    document.getElementById("panelStdin").classList.toggle("active", tab === "stdin");
+    document.getElementById("panelTrace").classList.toggle("active", tab === "trace");
+  });
+
+  elStdinBox.addEventListener("change", function() {
+    rpc("mm.setStdIn", { stdin: elStdinBox.value }).catch(function(){});
+  });
+  elArgsBox.addEventListener("change", function() {
+    rpc("mm.setArgs", { args: elArgsBox.value }).catch(function(){});
+  });
+
+  document.getElementById("btnCopyOut").addEventListener("click", function() {
+    if (navigator.clipboard && elConsoleOut.textContent) {
+      navigator.clipboard.writeText(elConsoleOut.textContent).catch(function(){});
+      if (typeof toast === "function") toast("Copied StdOut");
+    }
+  });
+
+  // Right inspector tabs
+  document.getElementById("inspTabs").addEventListener("click", function(e) {
+    var btn = e.target.closest("[data-itab]");
+    if (!btn) return;
+    var tab = btn.getAttribute("data-itab");
+    document.querySelectorAll("#inspTabs .tab-btn").forEach(function(b) {
+      b.classList.toggle("active", b === btn);
+    });
+    document.getElementById("inspRegs").classList.toggle("active", tab === "regs");
+    document.getElementById("inspMem").classList.toggle("active", tab === "mem");
+    document.getElementById("inspSyms").classList.toggle("active", tab === "syms");
+    document.getElementById("inspIsa").classList.toggle("active", tab === "isa");
+    if (tab === "mem") refreshMemory();
+  });
+
+  // Register filters & float toggle
+  document.getElementById("regFilterBar").addEventListener("click", function(e) {
+    var btn = e.target.closest("[data-rfilt]");
+    if (!btn) return;
+    state.regFilter = btn.getAttribute("data-rfilt");
+    document.querySelectorAll("#regFilterBar .mini-btn").forEach(function(b) {
+      b.classList.toggle("active", b === btn);
+    });
+    renderRegisters();
+  });
+  document.getElementById("btnToggleFlt").addEventListener("click", function() {
+    state.showFloat = !state.showFloat;
+    this.classList.toggle("active", state.showFloat);
+    renderRegisters();
+  });
+
+  // Memory navigation
+  document.getElementById("btnMemGo").addEventListener("click", function() {
+    refreshMemory(elMemAddrInput.value.trim());
+  });
+  elMemAddrInput.addEventListener("keydown", function(e) {
+    if (e.key === "Enter") refreshMemory(elMemAddrInput.value.trim());
+  });
+  document.getElementById("inspMem").addEventListener("click", function(e) {
+    var btn = e.target.closest("[data-mjump]");
+    if (!btn) return;
+    refreshMemory(btn.getAttribute("data-mjump"));
+  });
+  document.getElementById("btnMemPc").addEventListener("click", function() {
+    if (state.runtime && state.runtime.regs) refreshMemory(state.runtime.regs.pc);
+  });
+  document.getElementById("btnMemRo").addEventListener("click", function() {
+    if (state.runtime && state.runtime.regs) refreshMemory(state.runtime.regs.rO);
+  });
+
+  // Symbol click -> jump memory or editor
+  elSymBody.addEventListener("click", function(e) {
+    var tr = e.target.closest("tr[data-symidx]");
+    if (!tr) return;
+    var idx = parseInt(tr.getAttribute("data-symidx"), 10);
+    var sym = state.asm.symbols[idx];
+    if (!sym) return;
+    if (!sym.isReg) {
+      refreshMemory(sym.hex);
+      document.querySelector('#inspTabs [data-itab="mem"]').click();
+    } else if (sym.line > 0) {
+      scrollEditorToLine(sym.line);
+    }
+  });
+
+  elIsaSearch.addEventListener("input", renderIsaRef);
+
+  // Double-click live editing for General Regs, Special Regs, and Memory Bytes
+  var elEditModal = document.getElementById("editModal");
+  var elEditTitle = document.getElementById("editModalTitle");
+  var elEditHint = document.getElementById("editModalHint");
+  var elEditInput = document.getElementById("editModalInput");
+  var elEditErr = document.getElementById("editModalErr");
+  var pendingEdit = null;
+
+  function openEditModal(title, hint, curVal, cfg) {
+    if (state.busy) return;
+    pendingEdit = cfg;
+    elEditTitle.textContent = title;
+    elEditHint.textContent = hint;
+    elEditInput.value = curVal;
+    elEditErr.style.display = "none";
+    elEditErr.textContent = "";
+    elEditModal.classList.add("open");
+    elEditInput.focus();
+    elEditInput.select();
+  }
+
+  async function commitEditModal() {
+    if (!pendingEdit) return;
+    var valStr = elEditInput.value.trim();
+    try {
+      var raw = null;
+      if (pendingEdit.kind === "reg") {
+        raw = await rpc("mm.editReg", { idx: pendingEdit.idx, val: valStr, memBase: state.memBase, memLen: state.memLen });
+      } else if (pendingEdit.kind === "spec") {
+        raw = await rpc("mm.editSpecial", { reg: pendingEdit.reg, val: valStr, memBase: state.memBase, memLen: state.memLen });
+      } else if (pendingEdit.kind === "mem") {
+        raw = await rpc("mm.editMem", { addr: "#" + pendingEdit.addr, val: valStr, memBase: state.memBase, memLen: state.memLen });
+      }
+      elEditModal.classList.remove("open");
+      pendingEdit = null;
+      applyRuntime(parseResp(raw));
+    } catch (err) {
+      elEditErr.textContent = (err && err.message) ? err.message : String(err);
+      elEditErr.style.display = "block";
+    }
+  }
+
+  document.getElementById("btnEditCancel").addEventListener("click", function() {
+    elEditModal.classList.remove("open");
+    pendingEdit = null;
+  });
+  document.getElementById("btnEditConfirm").addEventListener("click", commitEditModal);
+  elEditInput.addEventListener("keydown", function(e) {
+    if (e.key === "Enter") { e.preventDefault(); commitEditModal(); }
+    else if (e.key === "Escape") { elEditModal.classList.remove("open"); pendingEdit = null; }
+  });
+
+  elGenRegBody.addEventListener("dblclick", function(e) {
+    var tr = e.target.closest("tr[data-reg]");
+    if (!tr || state.busy) return;
+    var idx = parseInt(tr.getAttribute("data-reg"), 10);
+    var hex = tr.getAttribute("data-hex") || "0000000000000000";
+    openEditModal("Edit General Register $" + idx, "Enter #hex, 0xhex, or signed 64-bit decimal", "#" + hex, { kind: "reg", idx: idx });
+  });
+
+  elSpecRegGrid.addEventListener("dblclick", function(e) {
+    var cell = e.target.closest(".spec-cell[data-spec]");
+    if (!cell || state.busy) return;
+    var reg = parseInt(cell.getAttribute("data-spec"), 10);
+    var sname = cell.getAttribute("data-sname") || "r?";
+    if (sname === "rC" || sname === "rN" || sname === "rO" || sname === "rS") {
+      if (typeof toast === "function") toast(sname + " is a read-only hardware register");
+      return;
+    }
+    var hex = cell.getAttribute("data-hex") || "0000000000000000";
+    openEditModal("Edit Special Register " + sname, "Enter #hex, 0xhex, or decimal (rA < #40000, rL <= rG)", "#" + hex, { kind: "spec", reg: reg });
+  });
+
+  elMemDump.addEventListener("dblclick", function(e) {
+    var sp = e.target.closest(".mb[data-maddr]");
+    if (!sp || state.busy) return;
+    var addr = sp.getAttribute("data-maddr");
+    var bval = sp.getAttribute("data-bval") || "00";
+    openEditModal("Edit Memory Byte @ #" + addr, "Enter byte value (#00..#ff or 0..255)", "#" + bval, { kind: "mem", addr: addr });
+  });
+
+  // Open / Export / Save script
+  document.getElementById("btnOpen").addEventListener("click", async function() {
+    try {
+      var raw = await rpc("mm.openFile", {});
+      var r = parseResp(raw);
+      if (r && !r.cancelled && r.state) applyFullState(r.state, true);
+    } catch (e) {
+      if (typeof toast === "function") toast(String(e));
+    }
+  });
+  document.getElementById("btnExport").addEventListener("click", async function() {
+    try {
+      var raw = await rpc("mm.exportFile", { code: elCode.value });
+      var r = parseResp(raw);
+      if (r && !r.cancelled && r.ok && typeof toast === "function") toast("Exported .mms (" + r.bytes + " B)");
+    } catch (e) {
+      if (typeof toast === "function") toast(String(e));
+    }
+  });
+  document.getElementById("btnExportMmo").addEventListener("click", async function() {
+    if (state.dirty || !state.asm.ok) {
+      var ok = await doAssemble(true);
+      if (!ok) return;
+    }
+    try {
+      var raw = await rpc("mm.exportMmo", {});
+      var r = parseResp(raw);
+      if (r && !r.cancelled && r.ok && typeof toast === "function") toast("Exported Knuth .mmo (" + r.bytes + " B)");
+    } catch (e) {
+      if (typeof toast === "function") toast(String(e));
+    }
+  });
+
+  var elSaveModal = document.getElementById("saveModal");
+  var elSaveTitle = document.getElementById("saveTitleInput");
+  document.getElementById("btnSave").addEventListener("click", function() {
+    elSaveTitle.value = "MyProgram.mms";
+    elSaveModal.classList.add("open");
+    elSaveTitle.focus();
+  });
+  document.getElementById("btnSaveCancel").addEventListener("click", function() {
+    elSaveModal.classList.remove("open");
+  });
+  document.getElementById("btnSaveConfirm").addEventListener("click", async function() {
+    var title = elSaveTitle.value.trim() || "Untitled.mms";
+    elSaveModal.classList.remove("open");
+    try {
+      var raw = await rpc("mm.saveScript", { id: "", title: title, code: elCode.value });
+      var r = parseResp(raw);
+      if (r && r.state) {
+        applyFullState(r.state, false);
+        if (r.id) {
+          elSelPreset.value = "script:" + r.id;
+          updateDelScriptBtn();
+        }
+        if (typeof toast === "function") toast("Saved " + title);
+      }
+    } catch (e) {}
+  });
+
+  // ---- IDE Menubar (Dropdowns, Hover-Switch, State Sync) ----
+  var elMenubar = document.getElementById("menubar");
+  var elMenuLangVal = document.getElementById("menuLangVal");
+  var openMenuName = null;
+
+  function closeMenus() {
+    openMenuName = null;
+    if (!elMenubar) return;
+    elMenubar.querySelectorAll(".menu-wrap.open").forEach(function(w) { w.classList.remove("open"); });
+  }
+
+  function syncMenuStates() {
+    var miDel = document.getElementById("miDelScript");
+    if (miDel) miDel.disabled = ((elSelPreset.value || "").indexOf("script:") !== 0);
+    var miRun = document.getElementById("miRun");
+    if (miRun) miRun.disabled = state.busy;
+    var miStop = document.getElementById("miStop");
+    if (miStop) miStop.disabled = !state.busy;
+    var miBack = document.getElementById("miStepBack");
+    if (miBack) miBack.disabled = state.busy || state.undoDepth <= 0;
+    var miProf = document.getElementById("miChkProf");
+    if (miProf) miProf.textContent = state.showProf ? "\u2713" : "";
+    document.querySelectorAll("#menubar [data-mchk]").forEach(function(sp) {
+      sp.textContent = state.panes[sp.getAttribute("data-mchk")] ? "\u2713" : "";
+    });
+  }
+
+  function openMenu(name) {
+    closeMenus();
+    if (!name || !elMenubar) return;
+    syncMenuStates();
+    var w = elMenubar.querySelector('.menu-wrap[data-menu="' + name + '"]');
+    if (w) {
+      w.classList.add("open");
+      openMenuName = name;
+    }
+  }
+
+  async function toggleLanguage() {
+    var nextLang = (window.I18N && window.I18N.eff === "en") ? "zh" : "en";
+    try {
+      var raw = await rpc("i18n.setLang", { lang: nextLang });
+      window.I18N = parseResp(raw);
+      try { localStorage.setItem("mmix.lang", window.I18N.eff || "zh"); } catch (e) {}
+      if (typeof applyI18n === "function") applyI18n();
+      if (elMenuLangVal) elMenuLangVal.textContent = (window.I18N.eff === "en") ? "中" : "EN";
+      renderPresetDropdown();
+    } catch (e) {}
+  }
+
+  function openAboutDialog() {
+    if (window.MMIXAbout) {
+      window.MMIXAbout.open(function(u) { rpc("app.openUrl", { url: u }).catch(function(){}); });
+    }
+  }
+
+  if (elMenubar) {
+    elMenubar.addEventListener("click", function(e) {
+      var trg = e.target.closest("[data-mtrigger]");
+      if (trg) {
+        e.stopPropagation();
+        var name = trg.getAttribute("data-mtrigger");
+        if (openMenuName === name) closeMenus();
+        else openMenu(name);
+        return;
+      }
+      var item = e.target.closest("[data-act]");
+      if (!item || item.disabled) return;
+      e.stopPropagation();
+      var act = item.getAttribute("data-act");
+      closeMenus();
+      if (act === "open") document.getElementById("btnOpen").click();
+      else if (act === "save") document.getElementById("btnSave").click();
+      else if (act === "delScript") elBtnDelScript.click();
+      else if (act === "exportMms") document.getElementById("btnExport").click();
+      else if (act === "exportMmo") document.getElementById("btnExportMmo").click();
+      else if (act === "close") rpc("win.close").catch(function(){});
+      else if (act === "palette") {
+        var vol = item.getAttribute("data-pvol") || "all";
+        state.palVol = vol;
+        document.querySelectorAll("#palVolBar .pal-chip").forEach(function(b) {
+          b.classList.toggle("active", b.getAttribute("data-pvol") === vol);
+        });
+        openPalette();
+      }
+      else if (act === "assemble") doAssemble(true);
+      else if (act === "run") doRun();
+      else if (act === "stop") rpc("mm.stop", {}).catch(function(){});
+      else if (act === "stepBack") doStepBack();
+      else if (act === "step") doStep("step");
+      else if (act === "stepOver") doStep("over");
+      else if (act === "stepOut") doStep("out");
+      else if (act === "reset") doReset();
+      else if (act === "toggleProf") document.getElementById("btnProf").click();
+      else if (act === "clearBps") document.getElementById("btnClearBps").click();
+      else if (act === "clearWatches") document.getElementById("btnClearWatches").click();
+      else if (act === "togglePane") {
+        var pk = item.getAttribute("data-pane");
+        if (pk) setPaneVisible(pk, !state.panes[pk]);
+      }
+      else if (act === "restoreLayout") document.getElementById("btnRestoreLayout").click();
+      else if (act === "toggleLang") toggleLanguage();
+      else if (act === "openIsa") {
+        if (!state.panes.inspector) setPaneVisible("inspector", true);
+        var isaBtn = document.querySelector('#inspTabs [data-itab="isa"]');
+        if (isaBtn) isaBtn.click();
+      }
+      else if (act === "about") openAboutDialog();
+    });
+
+    elMenubar.addEventListener("mouseover", function(e) {
+      if (!openMenuName) return;
+      var trg = e.target.closest("[data-mtrigger]");
+      if (trg) {
+        var name = trg.getAttribute("data-mtrigger");
+        if (name && name !== openMenuName) openMenu(name);
+      }
+    });
+  }
+  document.addEventListener("click", function(e) {
+    if (openMenuName && (!elMenubar || !elMenubar.contains(e.target))) closeMenus();
+  });
+
+  // Keyboard shortcuts
+  window.addEventListener("keydown", function(e) {
+    if (e.key === "Escape" && openMenuName) { closeMenus(); return; }
+    if (e.key === "F7") { e.preventDefault(); doAssemble(true); }
+    else if (e.key === "F5" && e.shiftKey) { e.preventDefault(); rpc("mm.stop", {}).catch(function(){}); }
+    else if (e.key === "F5") { e.preventDefault(); doRun(); }
+    else if (e.key === "F10" && e.shiftKey) { e.preventDefault(); doStepBack(); }
+    else if (e.altKey && e.key === "ArrowLeft") { e.preventDefault(); doStepBack(); }
+    else if (e.key === "F10") { e.preventDefault(); doStep("over"); }
+    else if (e.key === "F11" && e.shiftKey) { e.preventDefault(); doStep("out"); }
+    else if (e.key === "F11") { e.preventDefault(); doStep("step"); }
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openPalette(); }
+    else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "r") { e.preventDefault(); doReset(); }
+  });
+
+  // Window chrome & frameless drag/resize
+  document.querySelectorAll(".rz").forEach(function(el) {
+    el.addEventListener("mousedown", function(e) {
+      e.preventDefault();
+      var edge = parseInt(el.getAttribute("data-edge"), 10);
+      rpc("win.drag", { edge: edge }).catch(function(){});
+    });
+  });
+  elTitlebar.addEventListener("mousedown", function(e) {
+    if (e.target.closest("button") || e.target.closest("select") || e.target.closest(".titlebar-right")) return;
+    rpc("win.drag", {}).catch(function(){});
+  });
+  elTitlebar.addEventListener("dblclick", function(e) {
+    if (e.target.closest("button") || e.target.closest("select") || e.target.closest(".titlebar-right")) return;
+    rpc("win.max", {}).catch(function(){});
+  });
+  document.getElementById("btnMin").addEventListener("click", function() { rpc("win.min").catch(function(){}); });
+  document.getElementById("btnMax").addEventListener("click", function() { rpc("win.max").catch(function(){}); });
+  document.getElementById("btnClose").addEventListener("click", function() { rpc("win.close").catch(function(){}); });
+
+  // Internal splitters (Main V, Left H, Editor/Disasm V)
+  (function initSplitters() {
+    var wb = document.getElementById("workbench");
+    var mode = null;
+    elVSplitter.addEventListener("mousedown", function(e) { e.preventDefault(); mode = "v"; elVSplitter.classList.add("dragging"); });
+    elHSplitter.addEventListener("mousedown", function(e) { e.preventDefault(); mode = "h"; elHSplitter.classList.add("dragging"); });
+    elCodeSplitter.addEventListener("mousedown", function(e) { e.preventDefault(); mode = "c"; elCodeSplitter.classList.add("dragging"); });
+    window.addEventListener("mousemove", function(e) {
+      if (!mode) return;
+      if (mode === "v") {
+        var r = wb.getBoundingClientRect();
+        state.layout.leftPct = Math.max(24, Math.min(78, ((e.clientX - r.left) / r.width) * 100));
+        elColLeft.style.width = state.layout.leftPct + "%";
+      } else if (mode === "h") {
+        var lr = elColLeft.getBoundingClientRect();
+        state.layout.codePct = Math.max(22, Math.min(84, ((e.clientY - lr.top) / lr.height) * 100));
+        elPaneCode.style.height = state.layout.codePct + "%";
+      } else if (mode === "c") {
+        var cr = elPaneCode.getBoundingClientRect();
+        state.layout.editorPct = Math.max(22, Math.min(78, ((e.clientX - cr.left) / cr.width) * 100));
+        elPaneEditor.style.width = state.layout.editorPct + "%";
+      }
+    });
+    window.addEventListener("mouseup", function() {
+      mode = null;
+      elVSplitter.classList.remove("dragging");
+      elHSplitter.classList.remove("dragging");
+      elCodeSplitter.classList.remove("dragging");
+    });
+  })();
+
+  function initApp() {
+    loadPanePrefs();
+    applyPaneLayout();
+    if (typeof loadI18n === "function") {
+      loadI18n("i18n.bundle", function() {
+        if (elMenuLangVal) elMenuLangVal.textContent = (window.I18N && window.I18N.eff === "en") ? "中" : "EN";
+      }).catch(function(){});
+    }
+    rpc("win.chrome").then(function(raw) {
+      var c = parseResp(raw);
+      if (c && c.native) {
+        var wb = document.getElementById("winBtns");
+        if (wb) wb.style.display = "none";
+        elTitlebar.style.paddingLeft = "78px";
+        document.querySelectorAll(".rz").forEach(function(el) { el.style.display = "none"; });
+      }
+    }).catch(function(){});
+
+    rpc("mm.state", { memBase: state.memBase, memLen: state.memLen }).then(function(raw) {
+      applyFullState(parseResp(raw), true);
+      rpc("win.ready").catch(function(){});
+    }).catch(function() {
+      rpc("win.ready").catch(function(){});
+    });
+  }
+
+  initApp();
+})();
+</script>
+</body>
+</html>
